@@ -5,21 +5,32 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "description": "Peça fácil. Receba rápido.",
+    "scheme": "nexusdelivery",
+    "backgroundColor": "#080808",
+    "primaryColor": "#FF2438",
     "splash": {
       "backgroundColor": "#080808"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "br.com.nexusdelivery.app"
+      "bundleIdentifier": "br.com.nexusdelivery.app",
+      "buildNumber": "1"
     },
     "android": {
       "package": "br.com.nexusdelivery.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#080808"
-      }
+      },
+      "softwareKeyboardLayoutMode": "pan"
     },
     "web": {
-      "bundler": "metro"
-    }
+      "bundler": "metro",
+      "themeColor": "#080808"
+    },
+    "plugins": [
+      "expo-status-bar"
+    ]
   }
 }
