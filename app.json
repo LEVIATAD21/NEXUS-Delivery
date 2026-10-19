@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "NEXUS Delivery",
+    "slug": "nexus-delivery",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#080808"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.com.nexusdelivery.app"
+    },
+    "android": {
+      "package": "br.com.nexusdelivery.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#080808"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
