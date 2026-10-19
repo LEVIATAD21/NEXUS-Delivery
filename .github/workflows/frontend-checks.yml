@@ -20,3 +20,5 @@ jobs:
         run: npm install
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Validate Expo configuration
+        run: npx expo config --type public
