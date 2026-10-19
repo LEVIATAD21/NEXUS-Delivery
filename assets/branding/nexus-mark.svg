@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">NEXUS Delivery</title><desc id="desc">Monograma N vermelho e branco com rota de entrega.</desc>
+  <rect width="512" height="512" rx="96" fill="#080808"/>
+  <path d="M54 174h93l-34 24H30zM39 226h86l-33 23H17zM70 278h56l-25 22H50z" fill="#FF2438"/>
+  <path d="M116 389 209 130h78l-94 259z" fill="#F8F8F8"/>
+  <path d="M193 130h85l126 183-70 33z" fill="#FF2438"/>
+  <path d="M193 130h85l126 183-70 33z" fill="none" stroke="#FF2438" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M268 383c80-16 143-56 178-113" fill="none" stroke="#FF2438" stroke-width="16" stroke-linecap="round"/>
+  <path d="M426 257c0-25 20-45 45-45s45 20 45 45c0 34-45 77-45 77s-45-43-45-77z" fill="#FF2438" transform="translate(-25 -94) scale(.88)"/>
+  <circle cx="441" cy="132" r="13" fill="#080808"/>
+  <path d="M100 417h216" stroke="#FF2438" stroke-width="10" stroke-linecap="round"/>
+</svg>
