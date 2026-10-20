@@ -9,6 +9,9 @@
     "scheme": "nexusdelivery",
     "backgroundColor": "#080808",
     "primaryColor": "#FF2438",
+    "plugins": [
+      "expo-font"
+    ],
     "splash": {
       "backgroundColor": "#080808"
     },
@@ -28,9 +31,6 @@
     "web": {
       "bundler": "metro",
       "themeColor": "#080808"
-    },
-    "plugins": [
-      "expo-status-bar"
-    ]
+    }
   }
 }
