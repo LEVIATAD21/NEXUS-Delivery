@@ -30,7 +30,6 @@
       "themeColor": "#080808"
     },
     "plugins": [
-      "expo-status-bar",
       "expo-image-picker"
     ]
   }
