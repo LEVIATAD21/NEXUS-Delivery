@@ -1,0 +1,51 @@
+# NEXUS Delivery — auditoria técnica do frontend
+
+Data: 30/10/2026  
+Branch de trabalho: `hardening/frontend-audit-2026-10`  
+Escopo: revisão estática do frontend atual. Não equivale a pentest, teste em dispositivo ou homologação de backend.
+
+## Estado encontrado na revisão
+
+O aplicativo é um protótipo React Native/Expo. O próprio código informa que autenticação, pagamentos, pedidos e dados são demonstrativos. Não deve ser apresentado como serviço operacional enquanto os serviços reais não existirem.
+
+### Achados corrigidos nesta branch
+- **Carrinho entre restaurantes:** o estado global permitia acumular itens sem identificar a loja de origem. Agora o carrinho mantém a loja de origem e solicita confirmação antes de substituir os itens ao adicionar produtos de outro restaurante.
+- **Taxa de entrega:** era calculada usando o restaurante atualmente selecionado, não necessariamente o restaurante que originou os itens do carrinho. Agora é derivada da loja associada ao carrinho.
+- **Alteração de quantidade:** a função identificava itens apenas pelo ID do produto; duas linhas do mesmo produto com observações diferentes podiam ser alteradas juntas. Agora considera também a observação.
+- **Cálculo monetário:** subtotal, desconto, taxa e total passaram a ser calculados em centavos inteiros para evitar acumulação de erros de ponto flutuante.
+- **Ordenação por rapidez:** a opção existia na interface, mas não ordenava resultados. Agora usa o primeiro número da estimativa de minutos como critério aproximado.
+- **Entrada do aplicativo:** o botão “Começar agora” leva ao cadastro em vez de abrir diretamente a área principal sem passar pela tela de conta.
+
+## Achados que permanecem abertos
+
+| Prioridade | Achado | Requisito para fechar |
+|---|---|---|
+| Crítica para produção | Login/cadastro ainda são demonstrações locais | API de autenticação, sessão segura, recuperação, autorização e testes |
+| Alta | Google Sign-In não está integrado | OAuth configurado com Client IDs e redirect URIs por ambiente; validação de token no backend |
+| Alta | Cadastro ainda não tem aceite formal de termos e política com versão/data | Consentimento registrável, política publicada e fluxo de revogação quando aplicável |
+| Alta | Pedido e pagamento são simulados | Cotação e criação de pedido no servidor, idempotência, gateway e webhook verificado |
+| Alta | Catálogo e preços são dados estáticos | API, disponibilidade e preços confirmados no servidor |
+| Alta | Dados do perfil, endereços e favoritos ficam em memória | Persistência no backend e tratamento de cache local |
+| Alta | Documentos do entregador não são enviados nem verificados | Upload seguro, acesso restrito, retenção definida e revisão operacional |
+| Alta | Falta teste automatizado de fluxos de carrinho, checkout e sessão | Suíte de testes unitários e integração |
+| Média | O app está concentrado em um App.tsx extenso | Extrair telas, componentes, tipos e serviços gradualmente sem reescrever tudo de uma vez |
+| Média | Falta estados consistentes de loading/offline/erro em todos os fluxos | Padronizar estados e testes de rede |
+| Média | Imagens remotas dependem de terceiros | Assets licenciados, otimizados, cache e fallback |
+| Média | Acessibilidade e usabilidade ainda não foram validadas | VoiceOver/TalkBack, contraste, escala de fonte e áreas de toque |
+| Média | Ausência de observabilidade operacional | Logs sem dados sensíveis, crash reporting, métricas e alertas |
+
+## Plano de validação
+
+1. Instalação reproduzível com lockfile e Node compatível.
+2. TypeScript e configuração Expo.
+3. Auditoria de dependências e atualização segura.
+4. Testes unitários de dinheiro, carrinho, cupons e ordenação.
+5. Testes de navegação, formulários e acessibilidade.
+6. Testes em Android físico e, quando disponível, iOS físico.
+7. Testes de rede lenta, offline, timeout, repetição e retorno de background.
+8. Homologação integrada com API de staging.
+9. Revisão de segurança e privacidade antes de qualquer publicação.
+
+## Limitações desta entrega
+
+As correções desta branch são melhorias de frontend e não criam autenticação, pagamento, pedido, logística ou proteção de dados no servidor. Os botões e fluxos demonstrativos precisam continuar claramente identificados como demonstração até que sejam conectados e testados contra serviços reais.
