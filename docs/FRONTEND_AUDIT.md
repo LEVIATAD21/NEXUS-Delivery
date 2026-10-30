@@ -40,6 +40,8 @@ O aplicativo é um protótipo React Native/Expo. O próprio código informa que 
 
 O workflow anterior, executado no commit base em 21/10/2026, concluiu a instalação e falhou em `npm audit --audit-level=high`: reportou 35 vulnerabilidades (12 moderadas e 23 altas). O TypeScript e as etapas Expo foram ignorados porque o workflow parava na auditoria. A correção nesta branch reorganiza as etapas para executar TypeScript e diagnósticos Expo antes da auditoria, sem ignorar nem rebaixar a severidade do gate. As dependências vulneráveis ainda precisam ser atualizadas de forma compatível; não usar `npm audit fix --force` sem revisar o impacto, pois o próprio relatório sugeriu downgrade incompatível do Expo.
 
+A tentativa de trocar `npm install` por `npm ci` identificou que o lockfile versionado não contém `expo-image-picker@17.0.11` e `expo-image-loader@6.0.0`, exigidos pelo `package.json`. A alteração para `npm ci` foi revertida para não bloquear a verificação atual. A pendência permanece: executar `npm install` localmente, revisar o diff de `package-lock.json` e versionar o lockfile atualizado; depois trocar o workflow para `npm ci`.
+
 ## Plano de validação
 
 1. Instalação reproduzível com lockfile e Node compatível.
