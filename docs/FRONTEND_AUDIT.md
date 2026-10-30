@@ -9,12 +9,14 @@ Escopo: revisão estática do frontend atual. Não equivale a pentest, teste em 
 O aplicativo é um protótipo React Native/Expo. O próprio código informa que autenticação, pagamentos, pedidos e dados são demonstrativos. Não deve ser apresentado como serviço operacional enquanto os serviços reais não existirem.
 
 ### Achados corrigidos nesta branch
-- **Carrinho entre restaurantes:** o estado global permitia acumular itens sem identificar a loja de origem. Agora o carrinho mantém a loja de origem e solicita confirmação antes de substituir os itens ao adicionar produtos de outro restaurante.
+- **Carrinho entre restaurantes:** o estado global permitia acumular itens sem identificar a loja de origem. Agora cada produto possui restaurante associado, o catálogo de cada loja filtra apenas seus próprios produtos, e o carrinho solicita confirmação antes de substituir itens de outro restaurante.
 - **Taxa de entrega:** era calculada usando o restaurante atualmente selecionado, não necessariamente o restaurante que originou os itens do carrinho. Agora é derivada da loja associada ao carrinho.
 - **Alteração de quantidade:** a função identificava itens apenas pelo ID do produto; duas linhas do mesmo produto com observações diferentes podiam ser alteradas juntas. Agora considera também a observação.
 - **Cálculo monetário:** subtotal, desconto, taxa e total passaram a ser calculados em centavos inteiros para evitar acumulação de erros de ponto flutuante.
 - **Ordenação por rapidez:** a opção existia na interface, mas não ordenava resultados. Agora usa o primeiro número da estimativa de minutos como critério aproximado.
 - **Entrada do aplicativo:** o botão “Começar agora” leva ao cadastro em vez de abrir diretamente a área principal sem passar pela tela de conta.
+- **Cadastro demonstrativo:** adicionadas confirmação de senha, validação de e-mail/telefone e aceite visual dos termos e da política. O aceite não é persistido nem constitui consentimento de produção.
+- **Google:** incluído botão explicitamente identificado como “em breve”; não simula login Google nem cria sessão.
 
 ## Achados que permanecem abertos
 
@@ -33,6 +35,10 @@ O aplicativo é um protótipo React Native/Expo. O próprio código informa que 
 | Média | Imagens remotas dependem de terceiros | Assets licenciados, otimizados, cache e fallback |
 | Média | Acessibilidade e usabilidade ainda não foram validadas | VoiceOver/TalkBack, contraste, escala de fonte e áreas de toque |
 | Média | Ausência de observabilidade operacional | Logs sem dados sensíveis, crash reporting, métricas e alertas |
+
+## Verificação de dependências observada
+
+O workflow anterior, executado no commit base em 21/10/2026, concluiu a instalação e falhou em `npm audit --audit-level=high`: reportou 35 vulnerabilidades (12 moderadas e 23 altas). O TypeScript e as etapas Expo foram ignorados porque o workflow parava na auditoria. A correção nesta branch reorganiza as etapas para executar TypeScript e diagnósticos Expo antes da auditoria, sem ignorar nem rebaixar a severidade do gate. As dependências vulneráveis ainda precisam ser atualizadas de forma compatível; não usar `npm audit fix --force` sem revisar o impacto, pois o próprio relatório sugeriu downgrade incompatível do Expo.
 
 ## Plano de validação
 
