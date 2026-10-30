@@ -71,3 +71,16 @@ As correções desta branch são melhorias de frontend e não criam autenticaç�
 ## Pendências de validação
 
 O lockfile precisa ser regenerado com `npm install` após a atualização de `package.json`; a pipeline usa `npm install` temporariamente para resolver a árvore compatível. Após executar localmente e revisar o diff, versionar o `package-lock.json` atualizado e então trocar a instalação da pipeline para `npm ci`. O resultado do Expo Doctor e do npm audit deve ser conferido no novo workflow; não declarar aprovação antes de ambos passarem.
+
+
+## Revisão das vulnerabilidades transitivas (30/10/2026)
+
+O primeiro workflow com dependências alinhadas passou em TypeScript, Expo config, `expo install --check` e Expo Doctor (18/18). O `npm audit` ainda bloqueou a pipeline por dependências transitivas do toolchain Expo.
+
+Overrides explícitos foram adicionados para versões corrigidas/atuais de `postcss`, `node-forge` e `image-size`. A vulnerabilidade de `deepmerge` (GHSA-gcqx-w48m-w2h4) permanece sem versão corrigida publicada na base consultada; não fazer downgrade do Expo nem fingir que o alerta desapareceu. A decisão correta é manter o alerta visível, avaliar exposição real (dependência de build) e acompanhar correção upstream.
+
+Referências de advisories e versões:
+- https://github.com/advisories/GHSA-gcqx-w48m-w2h4
+- https://github.com/advisories/GHSA-86w9-cpqp-85rv
+- https://www.npmjs.com/package/postcss
+- https://www.npmjs.com/package/image-size
