@@ -57,3 +57,17 @@ A tentativa de trocar `npm install` por `npm ci` identificou que o lockfile vers
 ## Limitações desta entrega
 
 As correções desta branch são melhorias de frontend e não criam autenticação, pagamento, pedido, logística ou proteção de dados no servidor. Os botões e fluxos demonstrativos precisam continuar claramente identificados como demonstração até que sejam conectados e testados contra serviços reais.
+
+
+## Correções adicionais nesta revisão
+
+- Bloqueio de adição ao carrinho quando a loja está fechada ou não pode ser identificada.
+- Quantidade adicionada ao carrinho normalizada para inteiro positivo.
+- Validação de rua/número e bairro/cidade antes de salvar um endereço.
+- Revalidação de loja e endereço antes de concluir o checkout demonstrativo.
+- Campos de formulário com rótulo de acessibilidade e botões principais com papel, nome e estado acessível.
+- Dependências alinhadas ao Expo SDK 54: `expo-font ~14.0.12` declarado diretamente e React Native atualizado para `0.81.5`.
+
+## Pendências de validação
+
+O lockfile precisa ser regenerado com `npm install` após a atualização de `package.json`; a pipeline usa `npm install` temporariamente para resolver a árvore compatível. Após executar localmente e revisar o diff, versionar o `package-lock.json` atualizado e então trocar a instalação da pipeline para `npm ci`. O resultado do Expo Doctor e do npm audit deve ser conferido no novo workflow; não declarar aprovação antes de ambos passarem.
