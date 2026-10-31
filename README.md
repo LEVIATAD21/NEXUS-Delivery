@@ -116,6 +116,14 @@ Princípios importantes:
 - [Sugerir melhoria](.github/ISSUE_TEMPLATE/feature_request.md)
 - [Política de segurança](SECURITY.md)
 
+## 🧩 Backend
+
+A especificação técnica do backend está implementada em [`backend/`](backend/README.md)
+(NestJS + Prisma + PostgreSQL): multi-tenant, pedidos e entregas com máquina de estados,
+pagamentos com adapter de gateway, ledger de partida dobrada, webhooks idempotentes,
+estornos, repasses e conciliação. Consulte o README do backend para rodar com Docker
+Compose, credenciais de seed e contratos da API (`/api/docs`).
+
 ## ⚠️ Estado atual — transparência
 
 O projeto é um **frontend em desenvolvimento**, não uma versão pronta para operação comercial.
@@ -128,7 +136,8 @@ O projeto é um **frontend em desenvolvimento**, não uma versão pronta para op
 | Estoque e disponibilidade | Dados demonstrativos |
 | Pagamentos | Sem cobrança real ou QR Pix válido |
 | Rastreamento | Sem GPS ou eventos reais |
-| Backend e painel administrativo | Fora deste repositório |
+| Backend | Implementado em `backend/` (homologação com provider MOCK/Asaas sandbox) |
+| Painel administrativo web | Fora deste repositório |
 | Testes físicos e submissão às lojas | Ainda necessários |
 
 ## 🗺️ Próximas etapas
@@ -136,7 +145,7 @@ O projeto é um **frontend em desenvolvimento**, não uma versão pronta para op
 - [ ] Revisar visual e comportamento em aparelhos Android/iOS.
 - [ ] Finalizar e configurar ícones, splash screen e assets licenciados.
 - [ ] Separar componentes, tipos, dados mockados e camada de serviços à medida que a integração evoluir.
-- [ ] Integrar API de homologação e implementar loading, erro, retry e offline.
+- [ ] Integrar API de homologação (`EXPO_PUBLIC_API_URL`) e implementar loading, erro, retry e offline.
 - [ ] Adicionar testes de unidade, integração e fluxos críticos.
 - [ ] Integrar pagamento, notificações e tracking reais com validação de servidor.
 - [ ] Concluir revisão de acessibilidade, privacidade e segurança.

@@ -1,0 +1,600 @@
+// NEXUS Delivery — esquema de domínio (PostgreSQL)
+// Regras gerais:
+//  - dinheiro sempre em centavos inteiros (Int/BigInt),
+//  - todo registro financeiro é imutável (correções via lançamento compensatório),
+//  - todo dado de tenant carrega restauranteId.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RestaurantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum MemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum CourierStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum DeliveryPayer {
+  CUSTOMER
+  RESTAURANT
+}
+
+enum OrderStatus {
+  PENDENTE
+  ACEITO
+  PREPARANDO
+  PRONTO
+  ENTREGUE
+  CONCLUIDO
+  CANCELADO_PELO_RESTAURANTE
+  CANCELADO_PELO_CLIENTE
+  NAO_ACEITO
+}
+
+enum DeliveryStatus {
+  SOLICITADA
+  OFERECIDA
+  ACEITA
+  COLETADA
+  EM_TRANSITO
+  ENTREGUE
+  FINALIZADO
+  RECUSADA
+  CANCELADA
+  FALHA
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  PAID
+  SETTLED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  CHARGEBACK
+}
+
+enum PaymentMethod {
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+}
+
+enum PaymentProvider {
+  MOCK
+  ASAAS
+  PAGARME
+  MERCADO_PAGO
+}
+
+enum ProviderAccountType {
+  MASTER
+  SUBACCOUNT
+  EXTERNAL
+}
+
+enum ProviderAccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum FinancialTransactionType {
+  COBRANCA_ALIMENTO
+  COBRANCA_ENTREGA
+  SPLIT
+  REPASSE
+  ESTORNO
+  CHARGEBACK
+  AJUSTE
+  MENSALIDADE
+}
+
+enum FinancialTransactionStatus {
+  PENDENTE
+  CONCLUIDO
+  FALHOU
+  ESTORNADO
+}
+
+enum LedgerAccount {
+  CASH_NEXUS
+  CASH_RESTAURANT
+  CASH_COURIER
+  CASH_GATEWAY
+  RECEIVABLE_CUSTOMER
+  OBLIGATION_COURIER
+  OBLIGATION_RESTAURANT
+  REVENUE_NEXUS
+  REVENUE_RESTAURANT
+  REVENUE_COURIER
+  GATEWAY_FEES
+}
+
+enum PayoutStatus {
+  PROCESSING
+  PAID
+  FAILED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum SubjectType {
+  CUSTOMER
+  RESTAURANT
+  COURIER
+  ADMIN
+}
+
+model Plan {
+  id            String         @id @default(uuid()) @db.Uuid
+  nome          String
+  descricao     String?
+  precoCents    Int
+  maxProdutos   Int            @default(100)
+  funcionalidades Json        @default("[]")
+  ativo         Boolean        @default(true)
+  criadoEm      DateTime       @default(now())
+  restaurantes  Restaurant[]
+  assinaturas   Subscription[]
+
+  @@map("plano")
+}
+
+model Subscription {
+  id                    String     @id @default(uuid()) @db.Uuid
+  restauranteId         String     @unique @db.Uuid
+  restaurante           Restaurant @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  planoId               String     @db.Uuid
+  plano                 Plan       @relation(fields: [planoId], references: [id])
+  status                String     @default("ACTIVE")
+  inicioEm              DateTime   @default(now())
+  fimEm                 DateTime?
+  providerSubscriptionId String?   @unique
+  criadoEm              DateTime   @default(now())
+  atualizadoEm          DateTime   @updatedAt
+
+  @@map("assinatura")
+}
+
+model Restaurant {
+  id                  String           @id @default(uuid()) @db.Uuid
+  razaoSocial         String
+  cnpj                String           @unique
+  nomeFantasia        String
+  endereco            String
+  numero              String?
+  bairro              String?
+  cidade              String
+  uf                  String           @db.Char(2)
+  cep                 String           @db.Char(8)
+  telefone            String
+  emailFinanceiro     String           @unique
+  senhaHash           String
+  lat                 Decimal?         @db.Decimal(10, 7)
+  lon                 Decimal?         @db.Decimal(10, 7)
+  statusConta         RestaurantStatus @default(PENDING)
+  planoId             String?          @db.Uuid
+  plano               Plan?            @relation(fields: [planoId], references: [id])
+  rateioEntrega       DeliveryPayer    @default(CUSTOMER)
+  taxaPlataformaCents Int              @default(0)
+  // Precificação da entrega (RN-006): valor cobrado do pagador da entrega
+  taxaBaseCents       Int              @default(300)
+  taxaPorKmCents      Int              @default(200)
+  taxaMinimaCents     Int              @default(800)
+  // Remuneração do entregador: R = max(R_min, B_r + K_r * d)
+  remuneracaoBaseCents Int             @default(300)
+  remuneracaoPorKmCents Int            @default(150)
+  remuneracaoMinimaCents Int           @default(500)
+  criadoEm            DateTime         @default(now())
+  atualizadoEm        DateTime         @updatedAt
+
+  membros            RestaurantMember[]
+  produtos           Product[]
+  pedidos            Order[]
+  entregas           Delivery[]
+  entregadores       CourierRestaurant[]
+  assinatura         Subscription?
+  transacoes         FinancialTransaction[]
+
+  @@index([statusConta])
+  @@map("restaurante")
+}
+
+model RestaurantMember {
+  id           String     @id @default(uuid()) @db.Uuid
+  restauranteId String    @db.Uuid
+  restaurante  Restaurant @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  nome         String
+  email        String     @unique
+  senhaHash    String
+  papel        MemberRole @default(STAFF)
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now())
+
+  @@index([restauranteId])
+  @@map("restaurante_membro")
+}
+
+model Customer {
+  id        String    @id @default(uuid()) @db.Uuid
+  nome      String
+  email     String    @unique
+  senhaHash String
+  telefone  String?
+  cpf       String?   @unique
+  criadoEm  DateTime  @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  enderecos Address[]
+  pedidos   Order[]
+
+  @@map("cliente")
+}
+
+model Address {
+  id          String   @id @default(uuid()) @db.Uuid
+  clienteId   String   @db.Uuid
+  cliente     Customer @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  apelido     String?
+  rua         String
+  numero      String
+  complemento String?
+  bairro      String
+  cidade      String
+  uf          String   @db.Char(2)
+  cep         String   @db.Char(8)
+  lat         Decimal? @db.Decimal(10, 7)
+  lon         Decimal? @db.Decimal(10, 7)
+  principal   Boolean  @default(false)
+  criadoEm    DateTime @default(now())
+
+  @@index([clienteId])
+  @@map("endereco")
+}
+
+model Product {
+  id            String     @id @default(uuid()) @db.Uuid
+  restauranteId String     @db.Uuid
+  restaurante   Restaurant @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  nome          String
+  categoria     String     @default("Geral")
+  descricao     String?
+  precoCents    Int
+  imagemUrl     String?
+  estoque       Int?
+  status        Boolean    @default(true)
+  criadoEm      DateTime   @default(now())
+  atualizadoEm  DateTime   @updatedAt
+
+  itens OrderItem[]
+
+  @@index([restauranteId, status])
+  @@map("produto")
+}
+
+model Order {
+  id                  String      @id @default(uuid()) @db.Uuid
+  restauranteId       String      @db.Uuid
+  restaurante         Restaurant  @relation(fields: [restauranteId], references: [id])
+  clienteId           String      @db.Uuid
+  cliente             Customer    @relation(fields: [clienteId], references: [id])
+  valorProdutosCents  Int
+  valorEntregaCents   Int
+  valorTotalCents     Int
+  valorRemuneracaoCents Int
+  distanciaKm         Decimal     @db.Decimal(6, 2)
+  taxaPlataformaCents Int         @default(0)
+  status              OrderStatus @default(PENDENTE)
+  formaPagamento      PaymentMethod
+  pagadorEntrega      DeliveryPayer
+  observacao          String?
+  enderecoSnapshot    Json
+  expiraEm            DateTime
+  aceitoEm            DateTime?
+  prontoEm            DateTime?
+  entregueEm          DateTime?
+  canceladoEm         DateTime?
+  motivoCancelamento  String?
+  criadoEm            DateTime    @default(now())
+  atualizadoEm        DateTime    @updatedAt
+
+  itens      OrderItem[]
+  entrega    Delivery?
+  pagamento  PaymentIntent?
+  transacoes FinancialTransaction[]
+
+  @@index([restauranteId, status])
+  @@index([clienteId, criadoEm])
+  @@index([criadoEm])
+  @@map("pedido")
+}
+
+model OrderItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  pedidoId       String   @db.Uuid
+  pedido         Order    @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  produtoId      String   @db.Uuid
+  produto        Product  @relation(fields: [produtoId], references: [id])
+  nomeSnapshot   String
+  precoUnitCents Int
+  quantidade     Int
+  observacao     String?
+
+  @@unique([pedidoId, produtoId])
+  @@map("pedido_item")
+}
+
+model Delivery {
+  id                    String         @id @default(uuid()) @db.Uuid
+  pedidoId              String         @unique @db.Uuid
+  pedido                Order          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  entregadorId          String?        @db.Uuid
+  entregador            Courier?       @relation(fields: [entregadorId], references: [id])
+  restauranteId         String         @db.Uuid
+  restaurante           Restaurant     @relation(fields: [restauranteId], references: [id])
+  status                DeliveryStatus @default(SOLICITADA)
+  distanciaKm           Decimal        @db.Decimal(6, 2)
+  valorEntregaCents     Int
+  valorRemuneracaoCents Int
+  taxaPlataformaCents   Int
+  localColeta           Json
+  localEntrega          Json
+  dataOferta            DateTime?
+  dataAceite            DateTime?
+  dataColeta            DateTime?
+  dataEntrega           DateTime?
+  motivoFalha           String?
+  criadoEm              DateTime       @default(now())
+  atualizadoEm          DateTime       @updatedAt
+
+  @@index([entregadorId, status])
+  @@index([restauranteId, status])
+  @@map("entrega")
+}
+
+model Courier {
+  id                 String         @id @default(uuid()) @db.Uuid
+  nome               String
+  cpfCnpj            String         @unique
+  email              String         @unique
+  senhaHash          String
+  telefone           String
+  statusCadastro     CourierStatus  @default(PENDING)
+  veiculo            String?
+  habilitacao        String?
+  enderecoResidencial String?
+  criadoEm           DateTime       @default(now())
+  atualizadoEm       DateTime       @updatedAt
+
+  entregas          Delivery[]
+  restaurantes      CourierRestaurant[]
+  repasses          Payout[]
+  transacoes        FinancialTransaction[]
+
+  @@index([statusCadastro])
+  @@map("entregador")
+}
+
+model CourierRestaurant {
+  entregadorId String    @db.Uuid
+  entregador   Courier   @relation(fields: [entregadorId], references: [id], onDelete: Cascade)
+  restauranteId String   @db.Uuid
+  restaurante  Restaurant @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  ativo        Boolean   @default(true)
+  criadoEm     DateTime  @default(now())
+
+  @@id([entregadorId, restauranteId])
+  @@map("entregador_restaurante")
+}
+
+model ProviderAccount {
+  id                String                @id @default(uuid()) @db.Uuid
+  ownerType         String
+  ownerId           String                @db.Uuid
+  provider          PaymentProvider
+  providerAccountId String                @unique
+  walletId          String?               @unique
+  accountMode       ProviderAccountType   @default(SUBACCOUNT)
+  status            ProviderAccountStatus @default(PENDING)
+  canReceive        Boolean               @default(false)
+  criadoEm          DateTime              @default(now())
+  atualizadoEm      DateTime              @updatedAt
+
+  // ownerId é uma referência polimórfica (RESTAURANT/COURIER) validada na aplicação,
+  // sem FK física — conforme especificação (subconta_provider).
+  @@index([ownerType, ownerId])
+  @@map("subconta_provider")
+}
+
+model PaymentIntent {
+  id                    String           @id @default(uuid()) @db.Uuid
+  pedidoId              String           @unique @db.Uuid
+  pedido                Order            @relation(fields: [pedidoId], references: [id])
+  valorAlimentosCents   Int
+  valorEntregaCents     Int
+  totalCents            Int
+  pagadorEntrega        DeliveryPayer
+  formaPagamento        PaymentMethod
+  status                PaymentStatus    @default(CREATED)
+  provider              PaymentProvider  @default(MOCK)
+  providerPaymentIdAlimentos String?     @unique
+  providerPaymentIdEntrega   String?     @unique
+  metadata              Json?
+  dataPagamento         DateTime?
+  criadoEm              DateTime         @default(now())
+  atualizadoEm          DateTime         @updatedAt
+
+  transacoes          FinancialTransaction[]
+  estornos            Refund[]
+
+  @@index([status])
+  @@map("payment_intent")
+}
+
+model FinancialTransaction {
+  id                    String                     @id @default(uuid()) @db.Uuid
+  paymentIntentId       String?                    @db.Uuid
+  paymentIntent         PaymentIntent?             @relation(fields: [paymentIntentId], references: [id])
+  pedidoId              String?                    @db.Uuid
+  pedido                Order?                     @relation(fields: [pedidoId], references: [id])
+  restauranteId         String?                    @db.Uuid
+  restaurante           Restaurant?                @relation(fields: [restauranteId], references: [id])
+  entregadorId          String?                    @db.Uuid
+  entregador            Courier?                   @relation(fields: [entregadorId], references: [id])
+  tipo                  FinancialTransactionType
+  valorCents            Int
+  taxasCents            Int                        @default(0)
+  valorLiquidoCents     Int
+  moeda                 String                     @default("BRL") @db.Char(3)
+  estado                FinancialTransactionStatus @default(PENDENTE)
+  provider              PaymentProvider?
+  providerTransactionId String?                    @unique
+  descricao             String?
+  dataLiquidacao        DateTime?
+  criadoEm              DateTime                   @default(now())
+
+  lancamentos LedgerEntry[]
+
+  @@index([estado, criadoEm])
+  @@index([restauranteId, criadoEm])
+  @@index([entregadorId, criadoEm])
+  @@map("financial_transaction")
+}
+
+model LedgerEntry {
+  id            String               @id @default(uuid()) @db.Uuid
+  transactionId String               @db.Uuid
+  transaction   FinancialTransaction @relation(fields: [transactionId], references: [id])
+  tipoLancamento String
+  conta         LedgerAccount
+  debitoCents   Int                  @default(0)
+  creditoCents  Int                  @default(0)
+  metadata      Json?
+  data          DateTime             @default(now())
+
+  @@index([conta, data])
+  @@index([transactionId])
+  @@map("ledger_entry")
+}
+
+model Refund {
+  id              String        @id @default(uuid()) @db.Uuid
+  paymentIntentId String        @db.Uuid
+  paymentIntent   PaymentIntent @relation(fields: [paymentIntentId], references: [id])
+  valorCents      Int
+  escopo          String        @default("TOTAL")
+  motivo          String?
+  status          String        @default("PENDING")
+  providerRefundId String?      @unique
+  solicitadoPor   SubjectType
+  solicitadoPorId String        @db.Uuid
+  criadoEm        DateTime      @default(now())
+  atualizadoEm    DateTime      @updatedAt
+
+  @@index([paymentIntentId])
+  @@map("estorno")
+}
+
+model Payout {
+  id                 String       @id @default(uuid()) @db.Uuid
+  entregadorId       String       @db.Uuid
+  entregador         Courier      @relation(fields: [entregadorId], references: [id])
+  valorCents         Int
+  status             PayoutStatus @default(PROCESSING)
+  providerTransferId String?      @unique
+  destinoId          String?
+  erro               String?
+  criadoEm           DateTime     @default(now())
+  atualizadoEm       DateTime     @updatedAt
+
+  @@index([entregadorId, criadoEm])
+  @@map("repasse")
+}
+
+model WebhookEvent {
+  id          String        @id @default(uuid()) @db.Uuid
+  provider    PaymentProvider
+  eventId     String
+  eventType   String
+  payload     Json
+  assinatura  String?
+  status      WebhookStatus @default(RECEIVED)
+  erro        String?
+  recebidoEm  DateTime      @default(now())
+  processadoEm DateTime?
+
+  @@unique([provider, eventId])
+  @@index([status, recebidoEm])
+  @@map("webhook_event")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  escopo       String
+  chave        String
+  hashRequisicao String
+  status       String   @default("PENDING")
+  respostaCode Int?
+  respostaBody Json?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([escopo, chave])
+  @@index([criadoEm])
+  @@map("idempotency_key")
+}
+
+model RefreshToken {
+  id          String      @id @default(uuid()) @db.Uuid
+  subjectType SubjectType
+  subjectId   String      @db.Uuid
+  tokenHash   String      @unique
+  expiraEm    DateTime
+  revogadoEm  DateTime?
+  criadoEm    DateTime    @default(now())
+
+  @@index([subjectType, subjectId])
+  @@map("refresh_token")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  atorTipo  SubjectType
+  atorId    String   @db.Uuid
+  acao      String
+  entidade  String
+  entidadeId String?
+  metadata  Json?
+  ip        String?
+  criadoEm  DateTime @default(now())
+
+  @@index([entidade, entidadeId])
+  @@index([atorId, criadoEm])
+  @@map("audit_log")
+}
