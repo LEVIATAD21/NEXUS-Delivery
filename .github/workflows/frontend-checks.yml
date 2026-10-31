@@ -15,14 +15,17 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Install dependencies
+          node-version: 22
+          cache: npm
+      - name: Install dependencies and refresh lockfile
         run: npm install
-      - name: Dependency security audit
-        run: npm audit --audit-level=high
       - name: TypeScript check
         run: npm run typecheck
       - name: Validate Expo configuration
         run: npx expo config --type public
+      - name: Check Expo dependency compatibility
+        run: npx expo install --check
       - name: Expo dependency diagnostics
         run: npx expo-doctor
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
