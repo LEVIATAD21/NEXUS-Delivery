@@ -14,7 +14,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)
 ![Platform](https://img.shields.io/badge/Android%20%7C%20iOS-ready%20for%20testing-FF2438)
 
-[Explorar o código](App.tsx) · [Preparação para release](docs/RELEASE_CHECKLIST.md) · [Contrato do backend](docs/BACKEND_INTEGRATION.md) · [Contribuir](CONTRIBUTING.md)
+[Explorar o código](App.tsx) · [Preparação para release](docs/RELEASE_CHECKLIST.md) · [Contrato do backend](docs/BACKEND_INTEGRATION.md) · [Especificação completa do backend](docs/BACKEND_IMPLEMENTATION_SPEC.md) · [Contribuir](CONTRIBUTING.md)
 
 </div>
 
@@ -133,14 +133,14 @@ O projeto é um **frontend em desenvolvimento**, não uma versão pronta para op
 
 ## 🗺️ Próximas etapas
 
-- [ ] Revisar visual e comportamento em aparelhos Android/iOS.
-- [ ] Finalizar e configurar ícones, splash screen e assets licenciados.
-- [ ] Separar componentes, tipos, dados mockados e camada de serviços à medida que a integração evoluir.
-- [ ] Integrar API de homologação e implementar loading, erro, retry e offline.
-- [ ] Adicionar testes de unidade, integração e fluxos críticos.
-- [ ] Integrar pagamento, notificações e tracking reais com validação de servidor.
-- [ ] Concluir revisão de acessibilidade, privacidade e segurança.
-- [ ] Gerar builds assinadas e concluir checklist das lojas.
+- ⬜ Revisar visual e comportamento em aparelhos Android/iOS.
+- ⬜ Finalizar e configurar ícones, splash screen e assets licenciados.
+- ⬜ Separar componentes, tipos, dados mockados e camada de serviços à medida que a integração evoluir.
+- ⬜ Integrar API de homologação e implementar loading, erro, retry e offline.
+- ⬜ Adicionar testes de unidade, integração e fluxos críticos.
+- ⬜ Integrar pagamento, notificações e tracking reais com validação de servidor.
+- ⬜ Concluir revisão de acessibilidade, privacidade e segurança.
+- ⬜ Gerar builds assinadas e concluir checklist das lojas.
 
 ---
 
