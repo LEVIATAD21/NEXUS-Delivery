@@ -13,7 +13,7 @@
 **Uma plataforma de delivery multiplataforma em desenvolvimento, com identidade marcante, experiência mobile-first e arquitetura preparada para evoluir.**
 
 [![Frontend CI](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml)
-[![Backend CI](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions)
+[![Backend CI](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/backend-ci.yml)
 ![Expo SDK 54](https://img.shields.io/badge/Expo-SDK%2054-111111?logo=expo&logoColor=white)
 ![React Native](https://img.shields.io/badge/React_Native-0.81-20232A?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript)
