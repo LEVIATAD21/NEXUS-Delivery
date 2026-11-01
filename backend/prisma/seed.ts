@@ -3,22 +3,20 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-// Em produção o seed só roda com senha explícita e forte o bastante.
-const PRODUCTION_MIN_PASSWORD_LENGTH = 16;
-
+// Este seed é demonstrativo: cria planos, restaurantes, clientes,
+// endereços e entregadores de teste. Em produção ele é recusado
+// integralmente — contas de demonstração não podem existir em ambiente
+// real, independentemente da força da senha.
 function resolveSeedPassword(): string {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'Seed recusado em produção: este seed é demonstrativo e cria contas de teste. Remova a execução do seed do ambiente de produção.',
+    );
+  }
   const password = process.env.SEED_PASSWORD;
   if (!password) {
     throw new Error(
       'SEED_PASSWORD não definida: o seed exige uma senha explícita (não existe valor padrão).',
-    );
-  }
-  if (
-    process.env.NODE_ENV === 'production' &&
-    password.length < PRODUCTION_MIN_PASSWORD_LENGTH
-  ) {
-    throw new Error(
-      `SEED_PASSWORD deve ter no mínimo ${PRODUCTION_MIN_PASSWORD_LENGTH} caracteres em produção (recebida: ${password.length}).`,
     );
   }
   return password;

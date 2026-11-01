@@ -121,18 +121,61 @@ caracteres, é rejeitada automaticamente em produção). O CI passou a fornecer
 Validado localmente: sem variável → exit 1 com mensagem clara; produção +
 senha fraca → exit 1; senha forte → segue até a conexão com o banco.
 
+> **Nota histórica:** a exigência de 16 caracteres em produção citada acima
+> foi o primeiro passo e foi **substituída** pelo bloqueio total descrito no
+> item 8 — uma senha forte não evita a criação de contas de demonstração
+> em ambiente real.
+
+### 8. Backend — seed sem senha em logs e bloqueado em produção
+
+Duas correções de segurança subsequentes no `prisma/seed.ts`:
+
+**a) Senha em texto puro nos logs (commit `705c51d`).** O JSON final do
+seed imprimia `credenciais.senha` com o valor de `SEED_PASSWORD`, expondo a
+senha em logs de CI e consoles de desenvolvimento. O campo foi substituído
+por `senhaConfigurada: true`, preservando e-mails e IDs de demonstração.
+Verificado por varredura em `src/` e `prisma/` que **nenhum outro log** do
+backend imprime a senha ou o `SEED_PASSWORD` em texto puro (o hash bcrypt
+persistido no banco não é logado; a mensagem de erro de produção imprimia
+apenas o comprimento, nunca o valor).
+
+**b) Bloqueio total em produção.** A regra anterior (mínimo de 16
+caracteres) ainda permitia rodar o seed em produção com senha forte — mas o
+seed é **demonstrativo**: cria planos, restaurante, cliente, endereço e
+entregador de teste usando o mesmo hash para todos. Essas contas não podem
+existir em ambiente real por nenhuma configuração de senha. Agora, com
+`NODE_ENV=production`, o seed recusa a execução integralmente (exit 1 com
+mensagem explícita), independentemente de `SEED_PASSWORD`.
+
+Comportamento validado localmente:
+
+| Cenário | Resultado |
+|---|---|
+| `NODE_ENV=production` (com ou sem senha forte) | exit 1 — "Seed recusado em produção" |
+| Desenvolvimento sem `SEED_PASSWORD` | exit 1 — exige variável explícita |
+| Desenvolvimento (`docker-compose`) com senha | executa normalmente |
+| Teste/CI com `SEED_PASSWORD` de teste | executa normalmente |
+
+> **Atenção para o futuro:** em produção, a carga inicial de dados (ex.:
+> planos Starter/Pro) deverá usar um mecanismo próprio e não-demo — este
+> seed não é mais um caminho válido para isso.
+
 ## Pendências abertas
 
 1. **Vulnerabilidades transitivas do Expo (30, sendo 3 high)** — bloqueadas
    pela atualização do Expo SDK (tarefa separada). A auditoria permanece
    visível nos logs com `continue-on-error`; **remover a exceção após o
    upgrade para SDK ≥ 58**.
-2. ~~Senha padrão do seed~~ — **resolvida** no item 7 acima.
-3. **Validação real do Docker no GitHub Actions** — o `docker build`, a
-   inicialização dos containers, a conexão com o PostgreSQL e a aplicação de
-   migrações ainda precisam ser confirmados pelo job `docker` do `backend-ci`
-   (esta revisão foi feita sem Docker disponível; os estágios foram simulados).
-   CI verde local **não** substitui essa validação.
+2. ~~Senha padrão do seed~~ — **resolvida**: default eliminado (item 7),
+   senha removida dos logs e produção bloqueada (item 8).
+3. **Confirmação da execução dos workflows no GitHub Actions** — o
+   `docker build`, a inicialização dos containers, a conexão com o
+   PostgreSQL e a aplicação de migrações ainda precisam ser confirmados pelo
+   job `docker` do `backend-ci` (esta revisão foi feita sem Docker
+   disponível; os estágios foram simulados). Os status checks dos commits
+   ainda não puderam ser verificados de fora do repositório (repo privado,
+   sem token nesta revisão). CI verde local **não** substitui essa
+   validação — confirmar na aba Actions do GitHub.
 
 ## Vulnerabilidades pendentes (frontend)
 
