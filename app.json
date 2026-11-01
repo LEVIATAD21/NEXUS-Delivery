@@ -30,7 +30,8 @@
       "themeColor": "#080808"
     },
     "plugins": [
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-font"
     ]
   }
 }
