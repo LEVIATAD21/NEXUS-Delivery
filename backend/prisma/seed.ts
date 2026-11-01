@@ -256,7 +256,7 @@ async function main(): Promise<void> {
           cliente: 'ana@exemplo.com',
           restaurante: 'financeiro@cantina.com',
           entregador: 'joao@entregador.com',
-          senha: password,
+          senhaConfigurada: true,
         },
         restaurantId: restaurant.id,
         customerId: customer.id,
