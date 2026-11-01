@@ -110,6 +110,7 @@ Princípios importantes:
 
 ## 🛡️ Qualidade e segurança
 
+- [CI/CD e vulnerabilidades pendentes](docs/CI-CD.md)
 - [Checklist de release](docs/RELEASE_CHECKLIST.md)
 - [Orientações de contribuição](CONTRIBUTING.md)
 - [Relatar bug](.github/ISSUE_TEMPLATE/bug_report.md)

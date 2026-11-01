@@ -240,6 +240,10 @@ exemplo de split do documento).
 CI: `.github/workflows/backend-ci.yml` roda lint, typecheck, testes, build, migrações,
 seed e build da imagem Docker com Postgres 16.
 
+> **Atenção ao regenerar o `package-lock.json`:** o CI usa npm do Node 22
+> (npm 10). Valide com `npx -y npm@10 ci` antes de commitar. Detalhes e
+> histórico das correções de CI/CD em [`docs/CI-CD.md`](../docs/CI-CD.md).
+
 ---
 
 ## 8. Limites conhecidos / próximos passos
