@@ -16,6 +16,11 @@ O job `docker` do backend depende de `quality` (`needs: quality`): quando o
 quality falha, o job Docker é **ignorado pelo GitHub Actions** — não é uma
 falha do Dockerfile em si.
 
+Variáveis de ambiente do `quality` (nenhuma é segredo de produção):
+`DATABASE_URL` (Postgres 16 do serviço do CI), `JWT_SECRET` (dummy),
+`PAYMENT_PROVIDER=MOCK`, `MOCK_WEBHOOK_TOKEN` (dummy) e `SEED_PASSWORD`
+(valor exclusivo de teste — ver item 7).
+
 ## Problemas encontrados e correções
 
 ### 1. Frontend — `npm ci` impossível (lock file dessincronizado)
@@ -100,6 +105,34 @@ impeditivas** (verificado por simulação offline dos estágios `deps`, `build` 
 
 O job Docker passará a rodar assim que o `quality` ficar verde, sem alterações
 no Dockerfile.
+
+### 7. Backend — senha padrão do seed eliminada
+
+O `prisma/seed.ts` usava `process.env.SEED_PASSWORD ?? 'SenhaForte123'`:
+sem a variável definida, o seed criava contas com uma senha previsível
+(em qualquer ambiente, inclusive produção).
+
+**Correção:** o fallback foi removido. Agora o seed **exige** `SEED_PASSWORD`
+explícita e, quando `NODE_ENV=production`, exige no mínimo 16 caracteres —
+recusando a execução caso contrário (a antiga `SenhaForte123`, com 13
+caracteres, é rejeitada automaticamente em produção). O CI passou a fornecer
+`SEED_PASSWORD` de teste e o `docker-compose.yml` a de desenvolvimento.
+
+Validado localmente: sem variável → exit 1 com mensagem clara; produção +
+senha fraca → exit 1; senha forte → segue até a conexão com o banco.
+
+## Pendências abertas
+
+1. **Vulnerabilidades transitivas do Expo (30, sendo 3 high)** — bloqueadas
+   pela atualização do Expo SDK (tarefa separada). A auditoria permanece
+   visível nos logs com `continue-on-error`; **remover a exceção após o
+   upgrade para SDK ≥ 58**.
+2. ~~Senha padrão do seed~~ — **resolvida** no item 7 acima.
+3. **Validação real do Docker no GitHub Actions** — o `docker build`, a
+   inicialização dos containers, a conexão com o PostgreSQL e a aplicação de
+   migrações ainda precisam ser confirmados pelo job `docker` do `backend-ci`
+   (esta revisão foi feita sem Docker disponível; os estágios foram simulados).
+   CI verde local **não** substitui essa validação.
 
 ## Vulnerabilidades pendentes (frontend)
 

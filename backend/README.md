@@ -35,13 +35,18 @@ Requisitos: Node 20+ e PostgreSQL.
 
 ### Credenciais do seed
 
+O seed **exige** a variável `SEED_PASSWORD` (não existe valor padrão) e, em
+produção, ela precisa ter no mínimo 16 caracteres — sem isso o seed recusa a
+execução.
+
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Cliente | `ana@exemplo.com` | `SenhaForte123` |
-| Restaurante (OWNER) | `financeiro@cantina.com` | `SenhaForte123` |
-| Entregador (ACTIVE) | `joao@entregador.com` | `SenhaForte123` |
+| Cliente | `ana@exemplo.com` | valor de `SEED_PASSWORD` |
+| Restaurante (OWNER) | `financeiro@cantina.com` | valor de `SEED_PASSWORD` |
+| Entregador (ACTIVE) | `joao@entregador.com` | valor de `SEED_PASSWORD` |
 
-IDs fixos do seed também são impressos no console ao rodar `npm run prisma:seed`.
+IDs fixos do seed também são impressos ao rodar `npm run prisma:seed`
+(ex.: `SEED_PASSWORD=SenhaForte123 npm run prisma:seed` em desenvolvimento).
 
 ---
 

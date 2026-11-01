@@ -37,6 +37,8 @@ services:
       JWT_SECRET: dev-only-insecure-secret-change-me-please
       PAYMENT_PROVIDER: MOCK
       MOCK_WEBHOOK_TOKEN: mock-webhook-token
+      # Seed exige senha explícita (sem valor padrão). Valor local de desenvolvimento.
+      SEED_PASSWORD: dev-only-seed-password-change-me
       ORDER_ACCEPT_TIMEOUT_MINUTES: 10
     ports:
       - '3000:3000'

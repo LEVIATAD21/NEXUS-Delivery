@@ -37,6 +37,8 @@ jobs:
       JWT_SECRET: ci-secret-with-at-least-32-characters-long
       PAYMENT_PROVIDER: MOCK
       MOCK_WEBHOOK_TOKEN: mock-webhook-token
+      # Seed exige senha explícita (sem valor padrão); apenas ambiente de teste.
+      SEED_PASSWORD: ci-seed-password-for-tests-only
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4

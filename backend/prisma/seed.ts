@@ -3,14 +3,35 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-const PASSWORD = process.env.SEED_PASSWORD ?? 'SenhaForte123';
+// Em produção o seed só roda com senha explícita e forte o bastante.
+const PRODUCTION_MIN_PASSWORD_LENGTH = 16;
+
+function resolveSeedPassword(): string {
+  const password = process.env.SEED_PASSWORD;
+  if (!password) {
+    throw new Error(
+      'SEED_PASSWORD não definida: o seed exige uma senha explícita (não existe valor padrão).',
+    );
+  }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    password.length < PRODUCTION_MIN_PASSWORD_LENGTH
+  ) {
+    throw new Error(
+      `SEED_PASSWORD deve ter no mínimo ${PRODUCTION_MIN_PASSWORD_LENGTH} caracteres em produção (recebida: ${password.length}).`,
+    );
+  }
+  return password;
+}
+
 const RESTAURANT_ID = '11111111-1111-4111-8111-111111111111';
 const CUSTOMER_ID = '44444444-4444-4444-8444-444444444444';
 const COURIER_ID = '66666666-6666-4666-8666-666666666666';
 const ADDRESS_ID = '55555555-5555-4555-8555-555555555555';
 
 async function main(): Promise<void> {
-  const passwordHash = await bcrypt.hash(PASSWORD, 12);
+  const password = resolveSeedPassword();
+  const passwordHash = await bcrypt.hash(password, 12);
 
   const freePlan = await prisma.plan.upsert({
     where: { id: '22222222-2222-4222-8222-222222222221' },
@@ -235,7 +256,7 @@ async function main(): Promise<void> {
           cliente: 'ana@exemplo.com',
           restaurante: 'financeiro@cantina.com',
           entregador: 'joao@entregador.com',
-          senha: PASSWORD,
+          senha: password,
         },
         restaurantId: restaurant.id,
         customerId: customer.id,
