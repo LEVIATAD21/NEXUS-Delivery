@@ -32,4 +32,20 @@ describe('loadConfig (habilitação do Swagger)', () => {
     process.env.NODE_ENV = 'test';
     expect(loadConfig().swaggerEnabled).toBe(true);
   });
+
+  it('falha em produção mesmo com NODE_ENV digitado errado (fail-closed)', () => {
+    // Um typo como 'prod' não pode cair no default e liberar o Swagger.
+    process.env.NODE_ENV = 'prod';
+    expect(() => loadConfig()).toThrow(/NODE_ENV ausente ou inválido/);
+  });
+
+  it('falha com ambientes fora da lista permitida', () => {
+    process.env.NODE_ENV = 'staging';
+    expect(() => loadConfig()).toThrow(/NODE_ENV ausente ou inválido/);
+  });
+
+  it('falha quando NODE_ENV não está definida', () => {
+    delete process.env.NODE_ENV;
+    expect(() => loadConfig()).toThrow(/NODE_ENV ausente ou inválido/);
+  });
 });

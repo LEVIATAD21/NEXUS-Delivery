@@ -38,8 +38,19 @@ function int(name: string, fallback: number): number {
   return parsed;
 }
 
+const NODE_ENVS = ['development', 'test', 'production'] as const;
+
 export function loadConfig(): AppConfig {
-  const nodeEnv = (process.env.NODE_ENV as AppConfig['nodeEnv']) ?? 'development';
+  // Fail-closed: qualquer NODE_ENV ausente ou inesperado (ex.: 'prod',
+  // 'staging') interrompe a inicialização em vez de assumir um padrão
+  // que poderia, por exemplo, liberar o Swagger por engano.
+  const rawNodeEnv = process.env.NODE_ENV;
+  if (!rawNodeEnv || !(NODE_ENVS as readonly string[]).includes(rawNodeEnv)) {
+    throw new Error(
+      `NODE_ENV ausente ou inválido (${rawNodeEnv || 'vazio'}): use explicitamente development, test ou production.`,
+    );
+  }
+  const nodeEnv = rawNodeEnv as AppConfig['nodeEnv'];
   const jwtSecret = process.env.JWT_SECRET ?? '';
 
   if (nodeEnv === 'production' && jwtSecret.length < 32) {
@@ -73,6 +84,7 @@ export function loadConfig(): AppConfig {
       .filter(Boolean),
     rateLimitWindowMs: int('RATE_LIMIT_WINDOW_MS', 60_000),
     rateLimitMax: int('RATE_LIMIT_MAX', 120),
-    swaggerEnabled: nodeEnv !== 'production',
+    // Fail-closed: habilitado somente em development/test explícitos.
+    swaggerEnabled: nodeEnv === 'development' || nodeEnv === 'test',
   };
 }
