@@ -1,76 +1,129 @@
 <div align="center">
 
-<img src="assets/branding/nexus-mark.svg" alt="NEXUS Delivery — marca" width="180" />
+<img src="assets/branding/nexus-banner.svg" alt="NEXUS Delivery — experiência de delivery" width="100%" />
 
-# NEXUS Delivery
+<br />
 
-### Peça fácil. Receba rápido. 🔥
+<img src="assets/branding/nexus-mark.svg" alt="NEXUS Delivery" width="104" />
 
-**Uma experiência de delivery com identidade própria, navegação direta e foco no cliente.**
+# NEXUS DELIVERY
 
-[![Frontend checks](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml)
+### Seu pedido. Seu ritmo. Seu NEXUS.
+
+**Uma plataforma de delivery multiplataforma em desenvolvimento, com identidade marcante, experiência mobile-first e arquitetura preparada para evoluir.**
+
+[![Frontend CI](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml)
+[![Backend CI](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions)
+![Expo SDK 54](https://img.shields.io/badge/Expo-SDK%2054-111111?logo=expo&logoColor=white)
 ![React Native](https://img.shields.io/badge/React_Native-0.81-20232A?logo=react)
-![Expo SDK](https://img.shields.io/badge/Expo_SDK-54-000020?logo=expo)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)
-![Platform](https://img.shields.io/badge/Android%20%7C%20iOS-ready%20for%20testing-FF2438)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript)
+![License](https://img.shields.io/badge/License-Private-FF2438)
 
-[Explorar o código](App.tsx) · [Preparação para release](docs/RELEASE_CHECKLIST.md) · [Contrato do backend](docs/BACKEND_INTEGRATION.md) · [Contribuir](CONTRIBUTING.md)
+<br />
+
+[Visão geral](#-visão-geral) · [Experiência](#-experiência-do-produto) · [Tecnologias](#-tecnologias) · [Executar](#-começar-aqui) · [Arquitetura](#-arquitetura) · [Segurança](#-qualidade-e-segurança)
 
 </div>
 
 ---
 
-## ✦ A ideia
+## ◈ Visão geral
 
-O NEXUS Delivery está sendo construído como um aplicativo de delivery multiplataforma, com identidade visual **preta, vermelha e branca**, hierarquia visual forte e fluxos claros do catálogo ao acompanhamento do pedido.
+O **NEXUS Delivery** é um projeto de plataforma de delivery pensado para conectar clientes, restaurantes e entregadores em uma experiência digital simples, rápida e consistente.
 
-Este repositório é dedicado ao **frontend do cliente**. O backend será conectado separadamente, sem acoplar a interface a um banco de dados ou a credenciais privadas.
+A proposta combina uma interface mobile-first com uma base técnica organizada para evoluir por etapas: experiência do cliente, serviços de backend, integrações, operação e segurança.
 
-## 🎨 Identidade visual
+> **Status transparente:** o projeto está em desenvolvimento. Telas e fluxos demonstrativos não representam, por si só, serviços operacionais, pagamentos reais ou disponibilidade comercial.
 
-| Token | Valor | Uso |
+## ✦ Experiência do produto
+
+<div align="center">
+
+| Descobrir | Escolher | Acompanhar |
+|:---:|:---:|:---:|
+| Catálogo, categorias e ofertas | Cardápios, detalhes e carrinho | Confirmação e acompanhamento visual |
+
+</div>
+
+### Jornada do cliente
+
+- **Descoberta:** início, busca, categorias, ofertas e filtros.
+- **Restaurantes:** páginas, cardápios, produtos e observações.
+- **Personalização:** favoritos, quantidades e notas por item.
+- **Carrinho:** edição de itens, subtotal, taxas e cupons demonstrativos.
+- **Checkout:** endereço, modalidade de entrega e confirmação demonstrativa.
+- **Relacionamento:** histórico, avaliações, perfil, notificações e ajuda.
+
+### Princípios de interface
+
+- Identidade visual escura com vermelho de destaque e alto contraste.
+- Hierarquia clara, navegação objetiva e componentes reutilizáveis.
+- Feedback visual para ações, estados vazios, carregamento e erros.
+- Animações devem ser funcionais, curtas e respeitar desempenho e acessibilidade.
+- Experiência consistente em diferentes dimensões de tela.
+
+## 🎨 Sistema visual NEXUS
+
+| Token | Valor | Aplicação |
 |---|---|---|
-| NEXUS Red | `#FF2438` | Ações principais, destaque e marca |
+| NEXUS Red | `#FF2438` | Ações principais e destaques |
 | Deep Black | `#080808` | Fundo principal |
 | Graphite | `#151515` | Superfícies e cartões |
-| White | `#F8F8F8` | Texto e contraste |
+| White | `#F8F8F8` | Texto principal |
 | Muted | `#A5A5A5` | Texto secundário |
 
-A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nexus-mark.svg). Os assets finais de ícone e splash para as lojas ainda precisam ser exportados e configurados antes da publicação.
+A identidade e suas regras de aplicação estão documentadas em **[Brand Guide](docs/BRAND_GUIDE.md)**. Os arquivos vetoriais ficam em [assets/branding](assets/branding/).
 
-## 📱 Experiência do cliente
+## 🧱 Tecnologias
 
-- **Descoberta:** início, ofertas, categorias, busca e filtros.
-- **Restaurantes:** páginas, cardápios, detalhes de produtos e observações.
-- **Personalização:** favoritos, quantidades e notas por item.
-- **Carrinho:** edição e remoção de itens, subtotal, taxa e cupons demonstrativos.
-- **Entrega:** endereços locais, checkout, confirmação e acompanhamento visual.
-- **Relacionamento:** histórico, avaliações, perfil, preferências, notificações e ajuda.
-- **Navegação:** fluxo mobile, estados vazios e feedbacks de interação.
-
-> Os fluxos de conta, pagamento, pedidos, estoque e rastreamento ainda usam demonstrações locais. A presença de uma tela não significa que o serviço de backend já exista.
-
-## 🧰 Stack
-
+### Aplicativo
 - React Native
 - Expo SDK 54
-- TypeScript com modo `strict`
+- TypeScript em modo strict
 - React Native Animated
-- GitHub Actions para verificação automática
-- EAS Build com perfis de development, preview e production
+- EAS Build
 
-## 🚀 Executar localmente
+### Backend
+- NestJS 11
+- Prisma 6
+- PostgreSQL 16
+- Docker Compose
 
-**Requisitos:** Node.js 20 ou superior e npm.
+### Engenharia e qualidade
+- GitHub Actions
+- Testes automatizados
+- Lint e verificação de tipos
+- Documentação de integração e segurança
+
+## 🗂️ Organização do repositório
+
+| Caminho | Responsabilidade |
+|---|---|
+| `src/` e arquivos do app | Interface e experiência mobile |
+| `assets/branding/` | Marca e recursos visuais |
+| `backend/` | API, regras de negócio e persistência |
+| `docs/` | Arquitetura, integração, release e padrões |
+| `.github/workflows/` | Automação de CI/CD |
+
+Consulte os próprios diretórios para conhecer a estrutura atual e seus módulos.
+
+## 🚀 Começar aqui
+
+### Requisitos
+
+- Node.js 20 ou superior
+- npm
+- Git
+- Expo Go ou emulador Android/iOS
+
+### Instalação
 
 ```bash
 git clone https://github.com/LEVIATAD21/NEXUS-Delivery.git
 cd NEXUS-Delivery
-npm install
+npm ci
 npm start
 ```
-
-Escaneie o QR code com Expo Go ou execute em um simulador Android/iOS.
 
 ### Comandos úteis
 
@@ -78,13 +131,13 @@ Escaneie o QR code com Expo Go ou execute em um simulador Android/iOS.
 npm run typecheck  # valida os tipos TypeScript
 npm run check      # typecheck + validação da configuração Expo
 npm run doctor     # diagnóstico de dependências e configuração
-npm run android    # abre o fluxo Android
-npm run ios        # abre o fluxo iOS (requer macOS/Xcode para simulador local)
+npm run android    # inicia o fluxo Android
+npm run ios        # inicia o fluxo iOS (macOS/Xcode para simulador local)
 ```
 
-### Builds de preview e produção
+### Builds
 
-O arquivo [`eas.json`](eas.json) contém perfis de build. Depois de configurar uma conta EAS e validar o projeto:
+Depois de configurar o EAS e revisar as variáveis necessárias:
 
 ```bash
 npx eas-cli build --profile preview --platform android
@@ -92,72 +145,68 @@ npx eas-cli build --profile production --platform android
 npx eas-cli build --profile production --platform ios
 ```
 
-Uma build não significa que o aplicativo está aprovado para publicação. Revise os requisitos de backend, privacidade, pagamento, assets, assinatura e testes antes de submeter às lojas.
+Uma build concluída não significa que o produto está pronto para publicação. Revise os requisitos de backend, privacidade, pagamentos, assets, assinatura e testes antes de qualquer release.
 
-## 🔌 Preparado para receber o backend
+## 🔌 Integração com backend
 
-O contrato de integração está documentado em [`docs/BACKEND_INTEGRATION.md`](docs/BACKEND_INTEGRATION.md). Ele descreve recursos sugeridos para sessão, perfil, endereços, catálogo, favoritos, cotações, pedidos, pagamentos, avaliações, suporte e notificações.
+A especificação de integração do aplicativo está em **[docs/BACKEND_INTEGRATION.md](docs/BACKEND_INTEGRATION.md)**.
 
-Para iniciar a configuração local, use [`.env.example`](.env.example) como referência. Valores com prefixo `EXPO_PUBLIC_` são incorporados ao aplicativo e **não podem conter segredos**.
+O backend NestJS + Prisma + PostgreSQL está organizado em **[backend/](backend/README.md)**. Consulte a documentação do próprio backend para configuração, execução, contratos e ambiente local.
 
-Princípios importantes:
-- API acessada por HTTPS; o app nunca conecta diretamente ao banco.
-- Backend como fonte de verdade para preço, estoque, cupom, pedido e pagamento.
-- Criação idempotente de pedidos e validação transacional de estoque.
-- Autorização por recurso; clientes não acessam pedidos de outras contas.
-- Pagamentos confirmados pelo servidor após validar notificações do provedor.
-- Dados pessoais minimizados e tratados conforme os requisitos legais aplicáveis.
+Princípios de integração:
 
-## 🛡️ Qualidade e segurança
+1. O aplicativo conversa com a API por HTTPS; nunca acessa o banco diretamente.
+2. Preços, estoque, cupons, pedidos e pagamentos devem ser validados no servidor.
+3. Operações críticas precisam de idempotência e consistência transacional.
+4. A autorização deve ser verificada por recurso e por usuário.
+5. Segredos não podem ser incluídos no bundle do aplicativo nem em variáveis `EXPO_PUBLIC_*`.
+6. Webhooks de pagamento precisam de validação de autenticidade e proteção contra repetição.
 
-- [CI/CD e vulnerabilidades pendentes](docs/CI-CD.md)
+## 🛡️ Qualidade, CI/CD e segurança
+
+- [CI/CD e vulnerabilidades conhecidas](docs/CI-CD.md)
 - [Checklist de release](docs/RELEASE_CHECKLIST.md)
-- [Orientações de contribuição](CONTRIBUTING.md)
-- [Relatar bug](.github/ISSUE_TEMPLATE/bug_report.md)
-- [Sugerir melhoria](.github/ISSUE_TEMPLATE/feature_request.md)
 - [Política de segurança](SECURITY.md)
+- [Guia de contribuição](CONTRIBUTING.md)
+- [Contrato de integração](docs/BACKEND_INTEGRATION.md)
 
-## 🧩 Backend
+Relatos de vulnerabilidade devem seguir a política de segurança do repositório. Não publique credenciais, tokens, dados pessoais ou detalhes exploráveis em issues públicas.
 
-A especificação técnica do backend está implementada em [`backend/`](backend/README.md)
-(NestJS + Prisma + PostgreSQL): multi-tenant, pedidos e entregas com máquina de estados,
-pagamentos com adapter de gateway, ledger de partida dobrada, webhooks idempotentes,
-estornos, repasses e conciliação. Consulte o README do backend para rodar com Docker
-Compose, credenciais de seed e contratos da API (`/api/docs`).
+## 📍 Estado do projeto
 
-## ⚠️ Estado atual — transparência
-
-O projeto é um **frontend em desenvolvimento**, não uma versão pronta para operação comercial.
-
-| Área | Situação atual |
+| Área | Estado |
 |---|---|
-| Interface e navegação | Fluxos de demonstração implementados |
-| Autenticação | Sem autenticação real |
-| Persistência | Sem conta/banco persistente |
-| Estoque e disponibilidade | Dados demonstrativos |
-| Pagamentos | Sem cobrança real ou QR Pix válido |
-| Rastreamento | Sem GPS ou eventos reais |
-| Backend | Implementado em `backend/` (homologação com provider MOCK/Asaas sandbox) |
-| Painel administrativo web | Fora deste repositório |
-| Testes físicos e submissão às lojas | Ainda necessários |
+| Interface mobile | Fluxos de demonstração em desenvolvimento |
+| Autenticação real | Pendente de integração e validação |
+| Persistência do aplicativo | Pendente de integração |
+| Catálogo e estoque reais | Dependem da API |
+| Pagamentos reais | Não habilitados para operação |
+| Rastreamento GPS | Não implementado como serviço operacional |
+| Backend | Código presente; consulte CI/CD e documentação para o estado de homologação |
+| Painel administrativo | Fora do escopo do aplicativo cliente |
+| Publicação nas lojas | Depende de testes, revisão e configuração de release |
 
-## 🗺️ Próximas etapas
+## 🧭 Próximos marcos
 
-- [ ] Revisar visual e comportamento em aparelhos Android/iOS.
-- [ ] Finalizar e configurar ícones, splash screen e assets licenciados.
-- [ ] Separar componentes, tipos, dados mockados e camada de serviços à medida que a integração evoluir.
-- [ ] Integrar API de homologação (`EXPO_PUBLIC_API_URL`) e implementar loading, erro, retry e offline.
-- [ ] Adicionar testes de unidade, integração e fluxos críticos.
-- [ ] Integrar pagamento, notificações e tracking reais com validação de servidor.
+- [ ] Validar a experiência em dispositivos Android e iOS reais.
+- [ ] Finalizar ícones, splash screen e assets de publicação.
+- [ ] Integrar a API de homologação com estados de loading, erro, retry e offline.
+- [ ] Implementar e testar autenticação e persistência reais.
+- [ ] Cobrir fluxos críticos com testes automatizados.
+- [ ] Validar pagamentos, notificações e rastreamento com provedores reais.
 - [ ] Concluir revisão de acessibilidade, privacidade e segurança.
-- [ ] Gerar builds assinadas e concluir checklist das lojas.
+- [ ] Executar checklist completo antes de qualquer publicação.
 
 ---
 
 <div align="center">
 
-**NEXUS Delivery** · Construído para aproximar pedidos e pessoas.
+<img src="assets/branding/nexus-mark.svg" alt="" width="48" />
 
-<sub>Interface em português brasileiro · Valores em BRL · Identidade NEXUS</sub>
+**NEXUS DELIVERY**
+
+*Tecnologia que aproxima pedidos, negócios e pessoas.*
+
+<sub>Desenvolvido com foco em experiência, engenharia e evolução responsável.</sub>
 
 </div>
