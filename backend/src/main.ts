@@ -52,16 +52,20 @@ async function bootstrap(): Promise<void> {
   });
   app.enableShutdownHooks();
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('NEXUS Delivery API')
-    .setDescription(
-      'Backend multi-tenant da plataforma NEXUS Delivery: pedidos, entregas, pagamentos com split interno, ledger de partida dobrada e webhooks idempotentes.',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  // O mapa da API fica indisponível em produção: sem rota montada,
+  // /api/docs responde 404 (não 403), sem revelar que o recurso existe.
+  if (config.swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('NEXUS Delivery API')
+      .setDescription(
+        'Backend multi-tenant da plataforma NEXUS Delivery: pedidos, entregas, pagamentos com split interno, ledger de partida dobrada e webhooks idempotentes.',
+      )
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.listen(config.port, '0.0.0.0');
   logger.log(
@@ -69,7 +73,7 @@ async function bootstrap(): Promise<void> {
       event: 'server.started',
       port: config.port,
       prefix: `/${config.apiPrefix}`,
-      docs: '/api/docs',
+      docs: config.swaggerEnabled ? '/api/docs' : null,
       provider: config.paymentProvider,
       env: config.nodeEnv,
     }),

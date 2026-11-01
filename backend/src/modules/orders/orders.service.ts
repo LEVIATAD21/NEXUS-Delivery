@@ -529,10 +529,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       (user.role === 'COURIER' && courierId === user.courierId);
 
     if (!allowed) {
-      throw DomainError.forbidden(
-        'ORDER_FORBIDDEN',
-        'Você não tem acesso a este pedido',
-      );
+      // Oculta a existência do pedido: resposta idêntica ao caso
+      // "não encontrado" para impedir que um usuário autenticado
+      // enumere pedidos de terceiros (BOLA/IDOR).
+      throw DomainError.notFound('ORDER_NOT_FOUND', 'Pedido não encontrado');
     }
   }
 

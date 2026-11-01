@@ -16,6 +16,8 @@ export interface AppConfig {
   corsOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
+  /** Habilita /api/docs (Swagger) apenas fora de produção. */
+  swaggerEnabled: boolean;
 }
 
 function required(name: string): string {
@@ -71,5 +73,6 @@ export function loadConfig(): AppConfig {
       .filter(Boolean),
     rateLimitWindowMs: int('RATE_LIMIT_WINDOW_MS', 60_000),
     rateLimitMax: int('RATE_LIMIT_MAX', 120),
+    swaggerEnabled: nodeEnv !== 'production',
   };
 }
