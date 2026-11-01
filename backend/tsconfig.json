@@ -18,6 +18,7 @@
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "isolatedModules": true,
     "paths": {
       "src/*": ["src/*"]
     }
