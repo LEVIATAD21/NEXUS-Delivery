@@ -2,8 +2,13 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
-const target = new URL(BASE);
-const isLocalTarget = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(target.hostname);
+// k6 runtime não implementa a classe global URL; valide a origem sem depender dela.
+const baseMatch = BASE.match(/^https?:\\/\\/(\\[[0-9a-f:]+\\]|[^/:?#]+)(?::\\d+)?(?:[/?#]|$)/i);
+if (!baseMatch) {
+  throw new Error("BASE_URL inválida. Informe uma URL HTTP(S) completa.");
+}
+const hostname = baseMatch[1].replace(/^\\[|\\]$/g, "").toLowerCase();
+const isLocalTarget = ["localhost", "127.0.0.1", "::1"].includes(hostname);
 if (!isLocalTarget && __ENV.ALLOW_REMOTE_TARGET !== "STAGING_ONLY") {
   throw new Error("Alvo remoto bloqueado. Use somente staging e defina ALLOW_REMOTE_TARGET=STAGING_ONLY explicitamente.");
 }
