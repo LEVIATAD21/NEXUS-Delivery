@@ -293,6 +293,7 @@ export default function (setupData) {
 
   if (__ITER === 0) {
     if (SMOKE && setupData) {
+      get("/customers/me", "Perfil do cliente seed", true, setupData.customerToken);
       get("/restaurants/me", "Perfil do restaurante", true, setupData.restaurantToken);
       get("/couriers/me", "Perfil do entregador", true, setupData.courierToken);
     }
