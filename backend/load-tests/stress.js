@@ -25,6 +25,7 @@ if (!isLocalTarget && __ENV.ALLOW_REMOTE_TARGET !== "STAGING_ONLY") {
 const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
 const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
+const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 const CUSTOMER_USER_COUNT = Number(__ENV.LOAD_TEST_USER_COUNT || "10000");
 const CUSTOMER_USER_OFFSET = Number(__ENV.LOAD_TEST_USER_OFFSET || "0");
@@ -162,33 +163,32 @@ export function setup() {
     throw new Error("[NEXUS] Banco não está pronto: status=" + healthBody.status + "; database=" + healthBody.database);
   }
 
-  login("/auth/login", {
+  const customerToken = login("/auth/login", {
     email: "ana@exemplo.com",
     senha: PASSWORD,
     tipo: "CUSTOMER",
   }, "cliente");
 
-  login("/restaurants/" + RESTAURANT_ID + "/login", {
+  const restaurantToken = login("/restaurants/" + RESTAURANT_ID + "/login", {
     email: "financeiro@cantina.com",
     senha: PASSWORD,
   }, "restaurante");
 
-  login("/auth/login", {
+  const courierToken = login("/auth/login", {
     email: "joao@entregador.com",
     senha: PASSWORD,
     tipo: "COURIER",
   }, "entregador");
 
-  login("/auth/login", {
+  const loadCustomerToken = login("/auth/login", {
     email: customerEmailForVu(1),
     senha: PASSWORD,
     tipo: "CUSTOMER",
   }, "cliente de carga");
 
-  console.log("[NEXUS] Preflight aprovado: API, PostgreSQL, três perfis e cliente único de carga autenticaram.");
-  return { ready: true };
+  console.log("[NEXUS] Preflight aprovado: API, PostgreSQL, cliente, restaurante, entregador e cliente de carga autenticaram.");
+  return { ready: true, customerToken, restaurantToken, courierToken, loadCustomerToken };
 }
-
 let token = "";
 
 function verify(response, description) {
@@ -199,9 +199,10 @@ function verify(response, description) {
   return ok;
 }
 
-function get(path, description, authenticated = true) {
+function get(path, description, authenticated = true, bearerToken = null) {
+  const effectiveToken = bearerToken || token;
   const headers = authenticated
-    ? { Authorization: "Bearer " + token, "X-Forwarded-For": clientIp() }
+    ? { Authorization: "Bearer " + effectiveToken, "X-Forwarded-For": clientIp() }
     : { "X-Forwarded-For": clientIp() };
   const response = http.get(BASE + path, {
     headers,
@@ -219,24 +220,97 @@ function authenticate() {
     senha: PASSWORD,
     tipo: "CUSTOMER",
   }, "cliente VU " + __VU);
+  return token;
 }
 
-export default function () {
-  if (!token) authenticate();
+function createOrderOnce(addressResponse) {
+  let addresses;
+  try {
+    addresses = addressResponse.json();
+  } catch (_) {
+    throw new Error("[NEXUS] Lista de endereços não retornou JSON válido.");
+  }
+
+  if (!Array.isArray(addresses) || !addresses.length || !addresses[0].id) {
+    throw new Error("[NEXUS] Cliente VU " + __VU + " não possui endereço de teste.");
+  }
+
+  const payload = {
+    restauranteId: RESTAURANT_ID,
+    itens: [{ produtoId: "33333333-3333-4333-8333-333333333304", quantidade: 1 }],
+    enderecoId: addresses[0].id,
+    formaPagamento: "PIX",
+  };
+  const idempotencyKey = "nexus-" + RUN_ID + "-vu-" + __VU;
+  const params = {
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+      "X-Forwarded-For": clientIp(),
+    },
+    tags: { endpoint: "/orders", operation: "create-order" },
+    timeout: "15s",
+  };
+
+  const created = http.post(BASE + "/orders", JSON.stringify(payload), params);
+  verify(created, "Criar pedido");
+  let orderId = "";
+  try {
+    orderId = created.json().pedidoId || "";
+  } catch (_) {
+    orderId = "";
+  }
+  if (!orderId) {
+    throw new Error("[NEXUS] Criação do pedido não retornou pedidoId; HTTP " + created.status + "; " + responseError(created));
+  }
+
+  if (SMOKE) {
+    const replay = http.post(BASE + "/orders", JSON.stringify(payload), params);
+    verify(replay, "Replay idempotente do pedido");
+    let replayId = "";
+    try {
+      replayId = replay.json().pedidoId || "";
+    } catch (_) {
+      replayId = "";
+    }
+    const replayHeader = replay.headers["Idempotent-Replayed"] || replay.headers["idempotent-replayed"];
+    const replayOk = replay.status === created.status && replayId === orderId && replayHeader === "true";
+    check(replay, {
+      "Idempotency-Key retorna o mesmo pedido sem duplicar": () => replayOk,
+    });
+    if (!replayOk) {
+      throw new Error("[NEXUS] Replay idempotente não retornou a resposta original do pedido.");
+    }
+  }
+}
+export default function (setupData) {
+  if (!token) {
+    token = __VU === 1 && setupData && setupData.loadCustomerToken
+      ? setupData.loadCustomerToken
+      : authenticate();
+  }
 
   if (__ITER === 0) {
+    if (SMOKE && setupData) {
+      get("/restaurants/me", "Perfil do restaurante", true, setupData.restaurantToken);
+      get("/couriers/me", "Perfil do entregador", true, setupData.courierToken);
+    }
+
     get("/restaurants?page=1&pageSize=20", "Restaurantes", false);
     get("/restaurants/" + RESTAURANT_ID, "Detalhes do restaurante", false);
     get("/restaurants/" + RESTAURANT_ID + "/menu", "Cardápio", false);
   }
 
   get("/customers/me", "Perfil do cliente");
-  get("/customers/me/addresses", "Endereços");
+  const addressResponse = get("/customers/me/addresses", "Endereços");
+  if (CREATE_ORDERS && __ITER === 0) {
+    createOrderOnce(addressResponse);
+  }
   get("/orders", "Pedidos");
 
   sleep(SMOKE ? 0.2 : 2 + Math.random() * 3);
 }
-
 export function handleSummary(data) {
   const path = "backend/load-tests/results/summary-" + RUN_ID + (SMOKE ? "-smoke" : "") + ".json";
   const summary = {

@@ -87,32 +87,51 @@ restaurantes ou 10.000 entregadores.
 
 ## Execução distribuída em quatro geradores k6
 
-Para 10.000 VUs, distribua o teste em quatro máquinas geradoras (2.500 VUs
-por máquina), todas apontando para o mesmo ambiente de staging isolado. Cada
-máquina precisa ter o mesmo script/versão k6, rede com o backend de staging,
-contas seed preparadas e relógios sincronizados.
+Para um ensaio de 10.000 VUs com quatro geradores independentes, cada máquina executa
+2.500 VUs contra o mesmo ambiente de staging isolado. Cada processo mantém uma faixa
+disjunta de 2.500 contas; não misture os offsets nem aponte os geradores para produção.
 
-Execute uma linha por gerador, ajustando o offset:
+Execute os quatro comandos simultaneamente, um por máquina:
 
 ```bash
-# Gerador 1
-LOAD_TEST_USER_OFFSET=0  MAX_VUS=10000 LOAD_TEST_USER_COUNT=10000 \
-ALLOW_REMOTE_TARGET=STAGING_ONLY BASE_URL=https://staging-api.example.test/api/v1 \
-k6 run --execution-segment '0:1/4' \
-  --execution-segment-sequence '0,1/4,2/4,3/4,1' \
-  -e LOAD_TEST_USER_OFFSET=0 -e LOAD_TEST_USER_COUNT=10000 -e MAX_VUS=10000 \
+# Gerador 1 — contas 1 a 2.500
+k6 run -e MAX_VUS=2500 -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET=0 \
+  -e CREATE_ORDERS=1 -e RUN_ID=generator-1 \
   -e ALLOW_REMOTE_TARGET=STAGING_ONLY -e BASE_URL=https://staging-api.example.test/api/v1 \
   backend/load-tests/stress.js
 
-# Geradores 2, 3 e 4: offsets 2500, 5000 e 7500; segmentos 1/4:2/4,
-# 2/4:3/4 e 3/4:1, respectivamente.
+# Gerador 2 — contas 2.501 a 5.000
+k6 run -e MAX_VUS=2500 -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET=2500 \
+  -e CREATE_ORDERS=1 -e RUN_ID=generator-2 \
+  -e ALLOW_REMOTE_TARGET=STAGING_ONLY -e BASE_URL=https://staging-api.example.test/api/v1 \
+  backend/load-tests/stress.js
+
+# Gerador 3 — contas 5.001 a 7.500
+k6 run -e MAX_VUS=2500 -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET=5000 \
+  -e CREATE_ORDERS=1 -e RUN_ID=generator-3 \
+  -e ALLOW_REMOTE_TARGET=STAGING_ONLY -e BASE_URL=https://staging-api.example.test/api/v1 \
+  backend/load-tests/stress.js
+
+# Gerador 4 — contas 7.501 a 10.000
+k6 run -e MAX_VUS=2500 -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET=7500 \
+  -e CREATE_ORDERS=1 -e RUN_ID=generator-4 \
+  -e ALLOW_REMOTE_TARGET=STAGING_ONLY -e BASE_URL=https://staging-api.example.test/api/v1 \
+  backend/load-tests/stress.js
 ```
 
-Use um host de staging alcançável pelos quatro geradores; não exponha o
-Compose local em uma interface pública. Cada segmento usa uma faixa disjunta
-de contas: 1-2500, 2501-5000, 5001-7500 e 7501-10000.
+O staging deve conter previamente as 10.000 contas e endereços de teste, além do
+restaurante e catálogo de teste. O `LOAD_TEST_USER_OFFSET` é somado ao ID local do VU,
+produzindo faixas sem sobreposição. Todos os geradores devem iniciar praticamente
+juntos e compartilhar o mesmo alvo e a mesma janela de medição.
 
-A execução segmentada do k6 produz relatórios por gerador. Agregue as métricas
-antes de avaliar percentis globais; não calcule o P95 global como média dos
-P95s individuais. Os thresholds locais são avaliados por instância, portanto
-a aceitação final precisa considerar os dados agregados.
+O ensaio local do GitHub Actions que executa os 10.000 VUs no mesmo runner que a API
+e o PostgreSQL é apenas diagnóstico de estresse: ele ajuda a encontrar falhas e
+limites, mas não substitui o ensaio distribuído, pois o gerador e o serviço disputam
+CPU, memória, rede e I/O no mesmo host.
+
+A execução distribuída exige infraestrutura de staging e geradores realmente
+separados. Não há credenciais ou alvo de staging configurados neste repositório;
+não invente um endpoint nem use produção para suprir essa ausência.
+
+As métricas de percentis precisam ser agregadas a partir das amostras de todos os
+geradores. Não calcule o P95 global como média dos P95s individuais.

@@ -143,6 +143,26 @@ jobs:
             -e MAX_VUS=100 \
             backend/load-tests/stress.js
 
+      - name: Run 10k-VU diagnostic progression
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-10k]')
+        run: |
+          k6 run \\
+            -e RUN_ID=github-actions-10k \\
+            -e BASE_URL=http://127.0.0.1:13001/api/v1 \\
+            -e SEED_PASSWORD=NexusLoadTest2026!Local \\
+            -e CREATE_ORDERS=1 \\
+            -e LOAD_TEST_USER_COUNT=10000 \\
+            -e LOAD_TEST_USER_OFFSET=0 \\
+            -e MAX_VUS=10000 \\
+            backend/load-tests/stress.js
+
+      - name: Capture isolated container and PostgreSQL metrics
+        if: always()
+        run: |
+          mkdir -p backend/load-tests/results
+          docker stats --no-stream --format 'name={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}' $(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q) > backend/load-tests/results/container-stats.txt 2>&1 || true
+          docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml exec -T postgres psql -U nexus -d nexus -c "SHOW max_connections; SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY state; SELECT count(*) AS waiting_locks FROM pg_locks WHERE NOT granted;" >> backend/load-tests/results/postgres-stats.txt 2>&1 || true
+
       - name: Collect isolated backend logs on failure
         if: failure()
         run: docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml logs --tail=200
