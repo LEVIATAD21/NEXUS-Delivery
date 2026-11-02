@@ -130,6 +130,15 @@ jobs:
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             backend/load-tests/stress.js
 
+      - name: Run 100-VU baseline load test
+        run: |
+          k6 run \
+            -e RUN_ID=github-actions-100vus \
+            -e BASE_URL=http://127.0.0.1:13001/api/v1 \
+            -e SEED_PASSWORD=NexusLoadTest2026!Local \
+            -e MAX_VUS=100 \
+            backend/load-tests/stress.js
+
       - name: Collect isolated backend logs on failure
         if: failure()
         run: docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml logs --tail=200
