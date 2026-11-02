@@ -36,11 +36,11 @@ const AUTH_TOKENS_FILE = __ENV.AUTH_TOKENS_FILE || "";
 const PREISSUED_TOKENS = USE_PREISSUED_TOKENS
   ? JSON.parse(open(AUTH_TOKENS_FILE))
   : [];
-if (USE_PREISSUED_TOKENS && (!AUTH_TOKENS_FILE || !Array.isArray(PREISSUED_TOKENS))) {
-  throw new Error("LOAD_TEST_PREISSUED_TOKENS exige AUTH_TOKENS_FILE com uma lista JSON de JWTs.");
+if (USE_PREISSUED_TOKENS && !AUTH_TOKENS_FILE) {
+  throw new Error("LOAD_TEST_PREISSUED_TOKENS exige AUTH_TOKENS_FILE.");
 }
-if (USE_PREISSUED_TOKENS && PREISSUED_TOKENS.length < CUSTOMER_USER_COUNT) {
-  throw new Error("Arquivo de JWTs contém menos tokens que LOAD_TEST_USER_COUNT.");
+if (USE_PREISSUED_TOKENS && !Array.isArray(PREISSUED_TOKENS)) {
+  throw new Error("AUTH_TOKENS_FILE deve conter uma lista JSON de JWTs.");
 }
 const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
 const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
@@ -56,6 +56,9 @@ if (!Number.isInteger(CUSTOMER_USER_COUNT) || CUSTOMER_USER_COUNT < 1 || CUSTOME
 }
 if (!Number.isInteger(CUSTOMER_USER_OFFSET) || CUSTOMER_USER_OFFSET < 0 || CUSTOMER_USER_OFFSET >= CUSTOMER_USER_COUNT) {
   throw new Error("LOAD_TEST_USER_OFFSET deve estar entre 0 e LOAD_TEST_USER_COUNT - 1.");
+}
+if (USE_PREISSUED_TOKENS && PREISSUED_TOKENS.length < CUSTOMER_USER_COUNT) {
+  throw new Error("Arquivo de JWTs contém menos tokens que LOAD_TEST_USER_COUNT.");
 }
 
 function customerEmailForVu(vu) {
