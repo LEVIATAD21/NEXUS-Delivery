@@ -2,71 +2,100 @@
 
 O checklist operacional completo e o estado de cada atividade estão em [docs/10K_READINESS_MASTER_CHECKLIST.md](10K_READINESS_MASTER_CHECKLIST.md).
 
-## Estado medido — execução mais recente
+## Estado medido — 2 de novembro de 2026
 
-Snapshot de 2 de novembro de 2026, commit 67f17bd:
-[workflow backend-ci 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664).
+**Branch:** main.  
+**Commit de código testado:** `759a4d64e8fc3dc3f3cd43aa35a4b4ff21ce8957`.  
+**Commit documental atual antes desta atualização:** `82c74cc6820e1d470e15a080293abc9c37012574`.  
+**Backend CI:** [execução 41508668266](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668266) — sucesso.  
+**Frontend checks:** [execução 41508668396](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668396) — sucesso.  
+**Relatório k6:** artifact `nexus-k6-smoke-report` da execução 41508668266.
 
 ### Verificações aprovadas
 
-- Frontend checks: sucesso.
-- Backend quality: sucesso — instalação, Prisma Client, migrations, lint, TypeScript, testes unitários, build e seed.
-- Build da imagem Docker: sucesso.
-- Inicialização de API e PostgreSQL isolados: sucesso.
-- Health check: sucesso.
-- Smoke test autenticado: sucesso.
-- Seed de 10.000 clientes e endereços distintos no banco descartável: executado com sucesso.
-- Teste de escrita com 25 VUs: 547 iterações, 1.770 requisições, zero falhas HTTP e 100% dos checks; login P95 ~385 ms; criação de pedido P95 ~24,1 ms.
+- Backend quality: lint, TypeScript, testes unitários, build e seed — sucesso.
+- Build Docker — sucesso.
+- Compose isolado, PostgreSQL e API — iniciaram corretamente.
+- Health check — sucesso.
+- Smoke autenticado: cliente, restaurante e entregador — sucesso.
+- Criação de pedido e replay sequencial da mesma `Idempotency-Key` — sucesso; replay devolveu a resposta original.
+- Seed de 10.000 clientes e 10.000 endereços fictícios distintos — sucesso.
+- Geração de 10.000 JWTs temporários distintos e exportação do arquivo para o runner — sucesso. Os tokens são usados apenas no diagnóstico de sessões; não são incluídos nos relatórios k6.
 
-### Testes reprovados
+### Baseline autenticado de leitura — 100 VUs
 
-**Leitura/autenticação com 100 VUs**
-- Login P95: ~5.448 ms, acima do limite de 5.000 ms.
-- Leitura P95: ~786 ms.
-- Falhas HTTP observadas: 0%.
+- VUs reais máximos: 100.
+- Iterações: 2.205.
+- Requisições HTTP: 7.019.
+- Vazão média reportada: 64,385 req/s.
+- Login P95: 233,4 ms.
+- Leitura P95: 18,7 ms.
+- Falhas HTTP: 0%.
 - Checks funcionais: 100%.
-- Resultado geral: reprovado pelo threshold de latência do login.
+- Resultado: **aprovado pelos thresholds desta execução**.
 
-**Diagnóstico single-host configurado para até 1.000 VUs**
-- Interrompido com aproximadamente 200 VUs ativos.
-- Falhas HTTP: ~5,08%, acima do threshold diagnóstico de 5%.
-- Login P95: ~10.001 ms.
-- Leitura P95: ~831 ms nas respostas medidas.
-- Total de requisições: 11.210; taxa média reportada durante a execução: ~72 req/s.
-- Resultado geral: reprovado/interrompido. Não comprova 1.000 VUs sustentados.
+### Escrita concorrente de pedidos — 25 VUs
 
-**10.000 VUs distribuídos**
-- Ainda não executados.
-- O repositório não contém um endpoint ou credenciais de staging configurados.
+- VUs reais máximos: 25.
+- Iterações: 540.
+- Requisições HTTP: 1.749.
+- Vazão média reportada: 15,921 req/s.
+- Login P95: 217,9 ms.
+- Criação de pedido P95: 28,3 ms.
+- Falhas HTTP: 0%.
+- Checks funcionais: 100%.
+- Resultado: **aprovado pelos thresholds desta execução**.
+
+### Recursos observados durante a execução
+
+- Backend: pico amostrado de CPU ~93,7%; memória ~89 MiB.
+- PostgreSQL: pico amostrado de CPU ~6,9%; memória ~74 MiB.
+- Conexões PostgreSQL: pico observado de 16 no snapshot do monitor.
+- Locks aguardando: zero nas amostras.
+- Essas métricas pertencem ao runner hospedado do CI e não representam dimensionamento de produção.
+
+### Diagnóstico single-host de sessões — até 1.000 VUs
+
+- A execução 41508668266 gerou e exportou os JWTs, mas o step de diagnóstico foi **pulado** porque o commit que disparou o workflow não continha a marca `[loadtest-diagnostic]`.
+- O workflow já está preparado para consumir os JWTs pré-emitidos e testar sessões autenticadas sem executar bcrypt em cada VU.
+- Esta atualização documental dispara uma nova execução com a marca exigida.
+- Até esse diagnóstico terminar, não há evidência atual de 1.000 sessões simultâneas sustentadas.
+
+### Histórico de falha — login em carga
+
+Em execuções anteriores, o baseline de login apresentou variação e chegou a reprovar o P95 de 5 s. No diagnóstico single-host anterior, com login realizado por VU, a execução atingiu 283 VUs reais e foi interrompida quando a taxa de falhas HTTP chegou a cerca de 5,1%; o P95 de login chegou a aproximadamente 10 s. Esse resultado indicou pressão no backend, mas não mediu isoladamente a capacidade de sessões já autenticadas.
+
+## 10.000 VUs distribuídos
+
+- Ainda não executados em infraestrutura distribuída independente.
+- O repositório não contém endpoint ou credenciais de staging configurados.
 - O diagnóstico single-host do GitHub Actions não substitui teste distribuído.
-- Não usar produção nem o notebook do desenvolvedor como alvo/gerador.
-
-## Histórico de referência
-
-Um teste anterior de 100 VUs (run 41495343235, commit anterior e pequeno conjunto de contas) reportou 6.831 requisições, 62,84 req/s, P95 de 616,8 ms, pico de 2.309 ms e zero falhas HTTP. A execução reutilizava poucas contas e não é comparável ao cenário atual com 10.000 identidades distintas. Deve ser tratada apenas como referência histórica.
+- Não usar produção nem o notebook do desenvolvedor como alvo ou gerador.
+- O plano com quatro geradores independentes está em [backend/load-tests/README.md](../backend/load-tests/README.md).
 
 ## Otimizações e implementações presentes
 
 - Login com tipo explícito consulta somente o repositório correspondente.
 - Rate limiter em memória com limpeza periódica e limite de cardinalidade.
-- Perfil k6 com conta exclusiva por VU.
-- Seed isolado cria clientes e endereços fictícios em lotes.
+- Perfil k6 com uma conta distinta por VU.
+- Seed isolado cria 10.000 clientes e endereços fictícios em lotes.
+- JWTs de sessão pré-emitidos para separar carga de sessão do custo de login.
+- Relatórios k6 removem `setup_data` para não persistir tokens de acesso.
 - Índices compostos para endereços, pedidos e entregas.
-- Compose de carga publica em loopback, usa banco temporário e provedor MOCK.
-- O script bloqueia alvo remoto por padrão; staging remoto exige autorização explícita pelo parâmetro próprio.
+- Compose de carga usa banco temporário e provedor MOCK.
+- O script bloqueia alvo remoto por padrão; staging remoto exige autorização explícita.
 
 ## Limites conhecidos
 
 - Rate limiter atual é por processo; múltiplas réplicas precisam de estado distribuído (por exemplo Redis com incremento atômico e TTL).
 - Pool Prisma/PostgreSQL de produção ainda precisa ser dimensionado para o número máximo de réplicas.
-- O CI roda gerador k6, API e PostgreSQL no mesmo runner; útil para regressão, não é prova de capacidade distribuída.
+- O CI executa gerador k6, API e PostgreSQL no mesmo runner; útil para regressão, não é prova de capacidade distribuída.
 - Teste real de 10.000 VUs requer geradores k6 independentes, API escalada, PostgreSQL independente e observabilidade.
 - Staging e geradores distribuídos não estão configurados.
-- O computador local de desenvolvimento não deve executar 10.000 VUs.
 
-## Critérios de aceitação para declarar 10.000
+## Critérios para declarar 10.000 sessões
 
-- 10.000 VUs ativos com identidades distintas e perfil de uso definido.
+- 10.000 VUs realmente ativos com identidades distintas e perfil de uso definido.
 - P95 de leitura comum abaixo de 1 segundo e P99 abaixo de 2 segundos.
 - P95 de login e criação de pedido dentro dos SLOs.
 - Erros inesperados abaixo de 1%, sem 429 indevidos ou 5xx por saturação.
@@ -78,10 +107,10 @@ Um teste anterior de 100 VUs (run 41495343235, commit anterior e pequeno conjunt
 
 Até esses critérios serem medidos, 10.000 é uma meta de capacidade, não uma capacidade certificada.
 
-## Próxima ação técnica
+## Próximas ações técnicas
 
-1. Investigar o custo de cada etapa de autenticação e o motivo de login P95 acima de 5 segundos no baseline.
-2. Repetir 100 VUs com o threshold original.
-3. Diagnosticar a taxa de falhas de 5,08% no ensaio single-host.
-4. Preservar os thresholds funcionais; não transformá-los em aprovação relaxando limites.
-5. Preparar staging e geradores independentes antes do ensaio de 10.000 VUs.
+1. Executar o diagnóstico de até 1.000 sessões com JWTs pré-emitidos.
+2. Capturar e revisar P50/P95/P99, falhas HTTP, checks, CPU, RAM, conexões e locks.
+3. Medir separadamente a autenticação em carga e investigar bcrypt/event-loop se o P95 voltar a degradar.
+4. Adicionar teste concorrente da mesma `Idempotency-Key` e garantir uma única operação persistida.
+5. Preparar staging e geradores independentes antes do ensaio distribuído de 10.000 VUs.

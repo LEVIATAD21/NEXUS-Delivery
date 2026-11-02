@@ -27,9 +27,10 @@ Documentos relacionados:
 
 **Snapshot documental:** 2 de novembro de 2026.  
 **Branch:** main.  
-**Commit de referência:** 67f17bda2025090cf863b99704f3e0ffdd9487fa.  
-**Workflow:** [backend-ci — execução 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664).  
-**Frontend checks:** [execução 41506231609](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231609).
+**Commit documental atual:** 82c74cc6820e1d470e15a080293abc9c37012574.
+**Commit de código validado:** 759a4d64e8fc3dc3f3cd43aa35a4b4ff21ce8957.  
+**Workflow:** [backend-ci — execução 41508668266](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668266).  
+**Frontend checks:** [execução 41508668396](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668396).
 
 ### 1.1. Evidências positivas
 
@@ -47,13 +48,17 @@ Documentos relacionados:
 - [x] Health check confirmou API e banco disponíveis.
 - [x] Smoke test autenticado passou.
 - [x] Seed de carga para 10.000 clientes e respectivos endereços foi executado no ambiente descartável; as contas usam e-mails distintos e senha fictícia compartilhada apenas para teste.
-- [x] Teste de escrita de pedidos com 25 VUs passou: 547 iterações, 1.770 requisições HTTP, 100% dos checks funcionais, zero falhas HTTP observadas; P95 de login de aproximadamente 385 ms e P95 da criação de pedido de aproximadamente 24,1 ms.
+- [x] O seeder cria 10.000 JWTs individuais com claims de cliente e grava o arquivo somente em `/tmp` no container efêmero; o workflow copia o arquivo para `/tmp` do runner para a medição de sessões pré-autenticadas.
+- [x] O relatório k6 remove `setup_data` antes de persistir JSON, evitando armazenar tokens de acesso no artifact.
+- [x] Baseline autenticado de leitura com 100 VUs passou: 2.205 iterações, 7.019 requisições, 64,385 req/s, login P95 ~233 ms, leitura P95 ~18,7 ms, zero falhas HTTP e 100% dos checks.
+- [x] Teste de escrita com 25 VUs passou: 540 iterações, 1.749 requisições, 15,921 req/s, criação de pedido P95 ~28,3 ms, zero falhas HTTP e 100% dos checks.
+- [x] Geração e exportação temporária de 10.000 JWTs de sessão distintos passou; os tokens não são persistidos nos relatórios k6.
 - [x] O pipeline coletou relatório k6, amostras de recursos e estatísticas do PostgreSQL e removeu o ambiente temporário ao final.
 
 ### 1.2. Falhas e limites medidos — não aprovados
 
-- [ ] **Baseline autenticado de 100 VUs:** reprovado. O teste terminou prematuramente porque o P95 de login foi de aproximadamente 5.448 ms, acima do limite de 5.000 ms. O P95 das leituras foi de aproximadamente 786 ms; foram observadas zero falhas HTTP e 100% dos checks funcionais concluídos no trecho coletado. A falha foi no limite de latência de login.
-- [ ] **Diagnóstico de até 1.000 VUs no mesmo host:** reprovado/interrompido. O teste foi configurado para 1.000 VUs, mas foi abortado quando havia aproximadamente 200 VUs ativos, após uma taxa de falhas HTTP de aproximadamente 5,08%, acima do limite diagnóstico de 5%. O P95 de login chegou a aproximadamente 10.001 ms. Não é prova de 1.000 usuários sustentados.
+- [ ] **Diagnóstico de até 1.000 sessões autenticadas no mesmo host:** pendente de execução. O run 41508668266 gerou/exportou os JWTs e passou nos testes anteriores, mas pulou o diagnóstico porque o commit não tinha a marca `[loadtest-diagnostic]`. Esta atualização dispara a etapa.
+- [ ] **Diagnóstico single-host anterior com login por VU:** reprovado/interrompido em 283 VUs reais, taxa de falhas HTTP ~5,1%, login P95 ~10 s. Não comprova 1.000 ou 10.000 sessões sustentadas.
 - [ ] **10.000 VUs simultâneos:** ainda não testados em infraestrutura distribuída independente.
 - [ ] **Staging real:** não há endpoint ou credenciais de staging configurados neste repositório.
 - [ ] **Alta disponibilidade:** múltiplas réplicas, failover e recuperação ainda não foram demonstrados.

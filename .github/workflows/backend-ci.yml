@@ -211,6 +211,7 @@ jobs:
             kill "$(cat backend/load-tests/results/resource-monitor.pid)" 2>/dev/null || true
           fi
           sleep 1
+          rm -f /tmp/nexus-load-test-auth-tokens.json
 
       - name: Collect isolated backend logs on failure
         if: failure()

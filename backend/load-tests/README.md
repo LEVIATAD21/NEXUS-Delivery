@@ -85,6 +85,13 @@ O cenário principal representa clientes autenticados. O smoke test também
 autentica os perfis de restaurante e entregador, mas não representa 10.000
 restaurantes ou 10.000 entregadores.
 
+O CI também gera 10.000 JWTs de teste distintos no container temporário e executa
+um perfil separado de sessões pré-autenticadas (`LOAD_TEST_PREISSUED_TOKENS=1`).
+Esse perfil remove o custo de bcrypt do caminho de leitura e mede a capacidade da
+API de atender sessões já autenticadas. O baseline de 100 VUs sem esse parâmetro
+continua medindo login real. O arquivo JWT é copiado para `/tmp` do runner e não
+deve ser incluído em artifacts ou versionado.
+
 ## Execução distribuída em quatro geradores k6
 
 O repositório não contém endpoint ou credenciais de staging. Não há execução distribuída automática habilitada enquanto essa infraestrutura não for configurada e validada.
