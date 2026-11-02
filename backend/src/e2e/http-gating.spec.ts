@@ -16,8 +16,31 @@ import { PrismaService } from '../prisma/prisma.service';
 
 jest.setTimeout(60_000);
 
-const originalNodeEnv = process.env.NODE_ENV;
 const REQUEST_ID = 'http-gating-test';
+
+// Isolamento de ambiente (Ajuste A): valores originais preservados e
+// restaurados ao final da suíte. Com `jest --runInBand` os arquivos de
+// teste compartilham o mesmo process.env, então nada pode vazar para
+// fora desta suíte.
+const originalEnv = {
+  NODE_ENV: process.env.NODE_ENV,
+  DATABASE_URL: process.env.DATABASE_URL,
+  JWT_SECRET: process.env.JWT_SECRET,
+};
+
+// Definidos explicitamente em cada app de teste (nunca via ??=): um
+// JWT_SECRET curto ou malformado já presente na máquina/CI não pode
+// derrubar a inicialização nem contaminar os resultados.
+const TEST_JWT_SECRET = 'segredo-jwt-de-teste-com-mais-de-32-caracteres';
+const TEST_DATABASE_URL =
+  'postgresql://test:test@127.0.0.1:5432/test?schema=public';
+
+function restoreOriginalEnv(): void {
+  for (const [key, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
 
 interface HttpApp {
   app: INestApplication;
@@ -31,9 +54,8 @@ async function createHttpApp(
   nodeEnv: 'development' | 'test' | 'production',
 ): Promise<HttpApp> {
   process.env.NODE_ENV = nodeEnv;
-  process.env.DATABASE_URL ??=
-    'postgresql://test:test@127.0.0.1:5432/test?schema=public';
-  process.env.JWT_SECRET ??= 'segredo-jwt-de-teste-com-mais-de-32-caracteres';
+  process.env.DATABASE_URL = TEST_DATABASE_URL;
+  process.env.JWT_SECRET = TEST_JWT_SECRET;
 
   const prismaMock = {
     $connect: jest.fn(),
@@ -56,7 +78,7 @@ async function createHttpApp(
 }
 
 afterAll(() => {
-  process.env.NODE_ENV = originalNodeEnv;
+  restoreOriginalEnv();
 });
 
 describe('gate HTTP do Swagger', () => {
@@ -159,8 +181,9 @@ describe('isolamento de pedidos via HTTP (BOLA/IDOR)', () => {
     return fetch(`${http.base}/api/v1/orders/${ORDER_ID}`, {
       headers: {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
-        // Mesmo requestId nas duas requisições permite comparar o corpo
-        // JSON inteiro, incluindo o campo requestId.
+        // Mesmo requestId nas duas requisições: sem isso o campo
+        // requestId (UUID por request) seria único em cada resposta e
+        // quebraria a comparação byte a byte do corpo bruto.
         'x-request-id': REQUEST_ID,
       },
     });
@@ -175,16 +198,24 @@ describe('isolamento de pedidos via HTTP (BOLA/IDOR)', () => {
     // Caso 1: pedido não existe.
     http.prismaMock.order.findUnique.mockResolvedValueOnce(null);
     const missing = await getOrder(intruderToken);
-    const missingBody = await missing.json();
+    const missingText = await missing.text();
 
     // Caso 2: pedido existe, mas pertence a outro cliente.
     http.prismaMock.order.findUnique.mockResolvedValueOnce(orderFixture);
     const foreign = await getOrder(intruderToken);
-    const foreignBody = await foreign.json();
+    const foreignText = await foreign.text();
 
     expect(missing.status).toBe(404);
     expect(foreign.status).toBe(404);
-    expect(foreignBody).toEqual(missingBody);
+
+    // Comparação byte a byte do corpo HTTP bruto (texto serializado,
+    // não o objeto JSON já interpretado pelo parser).
+    expect(foreignText).toBe(missingText);
+
+    const foreignBody = JSON.parse(foreignText) as {
+      code?: string;
+      message?: string;
+    };
     expect(foreignBody.code).toBe('ORDER_NOT_FOUND');
     expect(foreignBody.message).toBe('Pedido não encontrado');
     // Garante que nada do corpo antigo de 403 sobreviveu.

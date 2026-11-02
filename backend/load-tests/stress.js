@@ -2,7 +2,7 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 const BASE = __ENV.BASE_URL || "http://127.0.0.1:13000/api/v1";
-const PASSWORD = "NexusLoadTest2026!Local";
+const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
 const RID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
 
@@ -19,6 +19,10 @@ export const options = SMOKE
   ? {
       vus: 1,
       iterations: 1,
+      thresholds: {
+        http_req_failed: ["rate<0.01"],
+        checks: ["rate>0.98"],
+      },
     }
   : {
       scenarios: {
