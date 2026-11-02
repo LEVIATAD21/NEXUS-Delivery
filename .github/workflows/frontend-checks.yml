@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          # react-native 0.81 exige Node >= 20.19.4; alinhado com o backend (Node 22 LTS)
+          # Expo SDK 58 exige Node >= 22.13 na linha 22; CI usa Node 22 LTS.
           node-version: 22
           cache: npm
           cache-dependency-path: package-lock.json
@@ -35,3 +35,6 @@ jobs:
         run: npx expo config --type public
       - name: Expo dependency diagnostics
         run: npx expo-doctor
+
+      - name: Bundle Android JavaScript
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/nexus-android-export"

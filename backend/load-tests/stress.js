@@ -1,18 +1,20 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
 
-const BASE = __ENV.BASE_URL || "http://127.0.0.1:13000/api/v1";
+const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
 const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
-const RID = "11111111-1111-4111-8111-111111111111";
+const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
+const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 
+const maxRaw = Number.parseInt(__ENV.MAX_VUS || "1000", 10);
+const MAX_VUS = Number.isFinite(maxRaw) ? Math.min(1000, Math.max(100, Math.ceil(maxRaw / 100) * 100)) : 1000;
 const stages = [];
 
-for (let n = 100; n <= 1000; n += 100) {
-  stages.push({ duration: "30s", target: n });
-  stages.push({ duration: "45s", target: n });
+for (let vus = 100; vus <= MAX_VUS; vus += 100) {
+  stages.push({ duration: "30s", target: vus });
+  stages.push({ duration: "45s", target: vus });
 }
-
 stages.push({ duration: "15s", target: 0 });
 
 export const options = SMOKE
@@ -29,8 +31,8 @@ export const options = SMOKE
         stress: {
           executor: "ramping-vus",
           startVUs: 0,
-          preAllocatedVUs: 100,
-          maxVUs: 1000,
+          preAllocatedVUs: Math.min(100, MAX_VUS),
+          maxVUs: MAX_VUS,
           stages,
           gracefulRampDown: "15s",
         },
@@ -54,96 +56,139 @@ export const options = SMOKE
       },
     };
 
+function responseError(response) {
+  try {
+    const payload = response.json();
+    const code = payload.code || payload.error || "API_ERROR";
+    const message = Array.isArray(payload.message) ? payload.message.join("; ") : (payload.message || "sem mensagem");
+    return String(code) + ": " + String(message);
+  } catch (_) {
+    return String(response.body || "resposta sem corpo").slice(0, 180);
+  }
+}
+
+function login(path, payload, label) {
+  const response = http.post(BASE + path, JSON.stringify(payload), {
+    headers: { "Content-Type": "application/json" },
+    tags: { endpoint: path, operation: "login" },
+    timeout: "10s",
+  });
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error("[NEXUS] Login de " + label + " falhou: HTTP " + response.status + "; " + responseError(response));
+  }
+
+  let accessToken = "";
+  try {
+    accessToken = response.json().accessToken || "";
+  } catch (_) {
+    accessToken = "";
+  }
+
+  if (!accessToken) {
+    throw new Error("[NEXUS] Login de " + label + " respondeu HTTP " + response.status + ", mas não retornou accessToken.");
+  }
+  return accessToken;
+}
+
+// Valida a infraestrutura e os três perfis antes de iniciar qualquer rampa.
+export function setup() {
+  const health = http.get(BASE + "/health", {
+    timeout: "10s",
+    tags: { endpoint: "/health", phase: "preflight" },
+  });
+
+  if (health.status !== 200) {
+    throw new Error("[NEXUS] Health check falhou: HTTP " + health.status + "; " + responseError(health));
+  }
+
+  let healthBody;
+  try {
+    healthBody = health.json();
+  } catch (_) {
+    throw new Error("[NEXUS] Health check não retornou JSON válido.");
+  }
+
+  if (healthBody.status !== "ok" || healthBody.database !== "up") {
+    throw new Error("[NEXUS] Banco não está pronto: status=" + healthBody.status + "; database=" + healthBody.database);
+  }
+
+  login("/auth/login", {
+    email: "ana@exemplo.com",
+    senha: PASSWORD,
+    tipo: "CUSTOMER",
+  }, "cliente");
+
+  login("/restaurants/" + RESTAURANT_ID + "/login", {
+    email: "financeiro@cantina.com",
+    senha: PASSWORD,
+  }, "restaurante");
+
+  login("/auth/login", {
+    email: "joao@entregador.com",
+    senha: PASSWORD,
+    tipo: "COURIER",
+  }, "entregador");
+
+  console.log("[NEXUS] Preflight aprovado: API, PostgreSQL e os três perfis de teste autenticaram.");
+  return { ready: true };
+}
+
 let token = "";
 
 function verify(response, description) {
-  check(response, {
-    [description]: (r) => r.status >= 200 && r.status < 300,
-  });
+  const checks = {};
+  checks[description + ": HTTP 2xx"] = (r) => r.status >= 200 && r.status < 300;
+  const ok = check(response, checks);
+
+  if (!ok) console.error("[NEXUS] " + description + ": HTTP " + response.status + "; " + responseError(response));
+  return ok;
 }
 
 function get(path, description, authenticated = true) {
-  const headers = authenticated
-    ? { Authorization: `Bearer ${token}` }
-    : {};
-
-  const response = http.get(`${BASE}${path}`, {
+  const headers = authenticated ? { Authorization: "Bearer " + token } : {};
+  const response = http.get(BASE + path, {
     headers,
     tags: { endpoint: path },
+    timeout: "10s",
   });
-
-  verify(response, `${description}: HTTP 2xx`);
+  verify(response, description);
   return response;
 }
 
 function authenticate() {
   const role = (__VU - 1) % 10;
 
-  let path = "/auth/login";
-  let body = {
-    email: "ana@exemplo.com",
-    senha: PASSWORD,
-    tipo: "CUSTOMER",
-  };
-
   if (role >= 6 && role < 8) {
-    path = `/restaurants/${RID}/login`;
-    body = {
+    token = login("/restaurants/" + RESTAURANT_ID + "/login", {
       email: "financeiro@cantina.com",
       senha: PASSWORD,
-    };
+    }, "restaurante");
   } else if (role >= 8) {
-    body = {
+    token = login("/auth/login", {
       email: "joao@entregador.com",
       senha: PASSWORD,
       tipo: "COURIER",
-    };
+    }, "entregador");
+  } else {
+    token = login("/auth/login", {
+      email: "ana@exemplo.com",
+      senha: PASSWORD,
+      tipo: "CUSTOMER",
+    }, "cliente");
   }
-
-  const response = http.post(
-    `${BASE}${path}`,
-    JSON.stringify(body),
-    {
-      headers: { "Content-Type": "application/json" },
-      tags: { endpoint: path },
-    }
-  );
-
-  verify(response, "Autenticação");
-
-  if (response.status < 200 || response.status >= 300) return;
-
-  try {
-    token = response.json().accessToken || "";
-  } catch (_) {
-    token = "";
-  }
-
-  check(token, {
-    "Token de acesso recebido": (value) => value.length > 0,
-  });
 }
 
 export default function () {
-  if (!token) {
-    authenticate();
-  }
-
-  if (!token) {
-    sleep(2);
-    return;
-  }
-
+  if (!token) authenticate();
   const role = (__VU - 1) % 10;
 
   if (__ITER === 0) {
-    const health = get("/health", "Saúde da API", false);
-
+    const health = get("/health", "Health check", false);
     check(health, {
       "Banco conectado": (r) => {
         try {
-          return r.json().database === "up" &&
-                 r.json().status === "ok";
+          return r.json().database === "up" && r.json().status === "ok";
         } catch (_) {
           return false;
         }
@@ -151,8 +196,8 @@ export default function () {
     });
 
     get("/restaurants?page=1&pageSize=20", "Restaurantes", false);
-    get(`/restaurants/${RID}`, "Detalhes da loja", false);
-    get(`/restaurants/${RID}/menu`, "Cardápio", false);
+    get("/restaurants/" + RESTAURANT_ID, "Detalhes do restaurante", false);
+    get("/restaurants/" + RESTAURANT_ID + "/menu", "Cardápio", false);
   }
 
   if (role < 6) {
@@ -171,6 +216,14 @@ export default function () {
   }
 
   get("/health", "Health check", false);
-
   sleep(SMOKE ? 0.2 : 2 + Math.random() * 3);
+}
+
+export function handleSummary(data) {
+  const path = "backend/load-tests/results/summary-" + RUN_ID + (SMOKE ? "-smoke" : "") + ".json";
+  const summary = { runId: RUN_ID, smoke: SMOKE, maxVUsConfigured: SMOKE ? 1 : MAX_VUS, metrics: data.metrics };
+  const output = {};
+  output.stdout = JSON.stringify(summary, null, 2) + "\n";
+  output[path] = JSON.stringify(data, null, 2);
+  return output;
 }

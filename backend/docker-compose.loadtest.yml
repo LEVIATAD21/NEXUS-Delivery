@@ -29,7 +29,7 @@ services:
       RATE_LIMIT_WINDOW_MS: "60000"
       RATE_LIMIT_MAX: "1000000"
     ports:
-      - "127.0.0.1:13000:3000"
+      - "127.0.0.1:${NEXUS_LOADTEST_PORT:-13001}:3000"
     command: >
       sh -c "npx prisma migrate deploy &&
              npx prisma db seed &&
