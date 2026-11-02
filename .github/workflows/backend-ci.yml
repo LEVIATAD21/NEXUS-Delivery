@@ -110,6 +110,27 @@ jobs:
             exit 1
           fi
 
+      - name: Start isolated resource sampler
+        run: |
+          mkdir -p backend/load-tests/results
+          rm -f /tmp/nexus-k6-ci-stop-monitor
+          nohup bash -c '
+            samples=0
+            while [ ! -f /tmp/nexus-k6-ci-stop-monitor ]; do
+              printf "timestamp=%s\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              ids="$(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q)"
+              if [ -n "$ids" ]; then
+                docker stats --no-stream --format "name={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}" $ids || true
+              fi
+              samples=$((samples + 1))
+              if [ "$((samples % 3))" -eq 0 ]; then
+                docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml exec -T postgres psql -U nexus -d nexus -At -c "SELECT 'connections=' || count(*) || ',active=' || count(*) FILTER (WHERE state='active') || ',idle=' || count(*) FILTER (WHERE state='idle') || ',waiting_locks=' || (SELECT count(*) FROM pg_locks WHERE NOT granted) FROM pg_stat_activity WHERE datname=current_database();" 2>&1 || true
+              fi
+              sleep 5
+            done
+          ' > backend/load-tests/results/resource-samples.txt 2>&1 < /dev/null &
+          echo $! > backend/load-tests/results/resource-monitor.pid
+
       - name: Install k6
         run: |
           sudo apt-get update
@@ -164,6 +185,15 @@ jobs:
           mkdir -p backend/load-tests/results
           docker stats --no-stream --format 'name={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}' $(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q) > backend/load-tests/results/container-stats.txt 2>&1 || true
           docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml exec -T postgres psql -U nexus -d nexus -c "SHOW max_connections; SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY state; SELECT count(*) AS waiting_locks FROM pg_locks WHERE NOT granted;" >> backend/load-tests/results/postgres-stats.txt 2>&1 || true
+
+      - name: Stop isolated resource sampler
+        if: always()
+        run: |
+          touch /tmp/nexus-k6-ci-stop-monitor
+          if [ -s backend/load-tests/results/resource-monitor.pid ]; then
+            kill "$(cat backend/load-tests/results/resource-monitor.pid)" 2>/dev/null || true
+          fi
+          sleep 1
 
       - name: Collect isolated backend logs on failure
         if: failure()
