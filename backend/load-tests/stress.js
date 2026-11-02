@@ -81,6 +81,9 @@ export const options = SMOKE
       thresholds: {
         http_req_failed: ["rate<0.01"],
         checks: ["rate>0.98"],
+        read_duration: ["p(95)<1000"],
+        create_order_duration: ["p(95)<4000"],
+        idempotency_replay_duration: ["p(95)<1000"],
       },
     }
   : {
@@ -110,11 +113,6 @@ export const options = SMOKE
         }],
         create_order_duration: [{
           threshold: "p(95)<4000",
-          abortOnFail: true,
-          delayAbortEval: "20s",
-        }],
-        idempotency_replay_duration: [{
-          threshold: "p(95)<1000",
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
