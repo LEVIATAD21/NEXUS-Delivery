@@ -1,218 +1,98 @@
 # CI/CD — NEXUS Delivery
 
-Este documento descreve o funcionamento dos workflows, os problemas de CI/CD
-identificados em novembro de 2026, as correções aplicadas e as pendências
-conhecidas. Foi atualizado apenas com resultados verificados por execução local
-dos comandos.
+Este documento descreve os workflows, correções históricas e estado de validação observado no GitHub Actions.
 
 ## Workflows
 
 | Workflow | Arquivo | Gatilho | Etapas |
 |---|---|---|---|
 | Frontend checks | `.github/workflows/frontend-checks.yml` | push/PR em `main` | `npm ci` → auditoria de dependências → `tsc --noEmit` → `expo config` → `expo-doctor` |
-| backend-ci | `.github/workflows/backend-ci.yml` | push/PR alterando `backend/**` ou o próprio workflow | `npm ci` → `prisma generate` → `migrate deploy` → lint → typecheck → testes → build → seed (smoke) → build da imagem Docker |
+| backend-ci | `.github/workflows/backend-ci.yml` | push/PR alterando `backend/**` ou o próprio workflow | `npm ci` → `prisma generate` → `migrate deploy` → lint → typecheck → testes → build → seed → Docker build → testes k6 isolados |
 
-O job `docker` do backend depende de `quality` (`needs: quality`): quando o
-quality falha, o job Docker é **ignorado pelo GitHub Actions** — não é uma
-falha do Dockerfile em si.
+O job `docker` depende de `quality`. Se quality falhar, o Docker job será ignorado. O job `loadtest-smoke` executa em ambiente Compose descartável com PostgreSQL e backend isolados.
 
-Variáveis de ambiente do `quality` (nenhuma é segredo de produção):
-`DATABASE_URL` (Postgres 16 do serviço do CI), `JWT_SECRET` (dummy),
-`PAYMENT_PROVIDER=MOCK`, `MOCK_WEBHOOK_TOKEN` (dummy) e `SEED_PASSWORD`
-(valor exclusivo de teste — ver item 7).
+## Última execução confirmada — 2 de novembro de 2026
+
+Commit: `67f17bda2025090cf863b99704f3e0ffdd9487fa`.
+
+- [x] Frontend checks: sucesso — [run 41506231609](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231609).
+- [x] Backend quality: sucesso — dependências, Prisma Client, migrations, lint, TypeScript, testes unitários, build e seed.
+- [x] Docker build: sucesso.
+- [x] Ambiente k6 isolado: API e PostgreSQL iniciaram e health check passou.
+- [x] Smoke test autenticado: sucesso.
+- [x] Escrita concorrente com 25 VUs: sucesso — 547 iterações, 1.770 requisições, zero falhas HTTP e checks 100%.
+- [ ] Baseline autenticado de 100 VUs: falhou por login P95 de ~5.448 ms, acima do threshold de 5.000 ms.
+- [ ] Diagnóstico single-host até 1.000 VUs: abortado com ~200 VUs ativos e ~5,08% de falhas HTTP.
+- [ ] Teste distribuído de 10.000 VUs: não configurado; staging e geradores independentes ainda não existem neste repositório.
+
+**Run de referência:** [backend-ci 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664).
+
+A execução do workflow terminou com falha porque o job de carga não atingiu os thresholds. Isso não invalida as etapas quality e docker, que concluíram com sucesso. Também não permite declarar capacidade de 1.000 ou 10.000 usuários.
+
+## Variáveis do quality
+
+Nenhuma das variáveis abaixo é segredo de produção:
+`DATABASE_URL` (Postgres 16 do CI), `JWT_SECRET` (dummy), `PAYMENT_PROVIDER=MOCK`, `MOCK_WEBHOOK_TOKEN` (dummy) e `SEED_PASSWORD` (exclusivo de teste).
 
 ## Problemas encontrados e correções
 
-### 1. Frontend — `npm ci` impossível (lock file dessincronizado)
+### 1. Frontend — npm ci e lockfile
 
-O `package-lock.json` da raiz foi gerado antes de `expo-image-picker` ser
-adicionado ao `package.json`, então `npm ci` falhava com `EUSAGE` (faltava
-`expo-image-picker@17.0.11` no lock). O workflow usava `npm install` (não
-reproduzível) para contornar isso silenciosamente.
+O lockfile raiz foi sincronizado com o `package.json` e o workflow utiliza `npm ci` para instalação reproduzível.
 
-**Correção:** lock file regenerado para refletir o `package.json` (+22 linhas,
-apenas a dependência que faltava) e o workflow trocado para `npm ci`.
+### 2. Frontend — TypeScript compilava arquivos do backend
 
-### 2. Frontend — `tsc --noEmit` compilava o backend (811 erros)
+O tsconfig da raiz foi configurado para excluir `backend/` e manter a verificação do backend em seu próprio tsconfig.
 
-O `tsconfig.json` da raiz estende `expo/tsconfig.base`, que não define
-`exclude`. Sem um `exclude` próprio, o TypeScript varria **todos** os arquivos
-do repositório, incluindo `backend/**` — que usa decorators NestJS e possui
-tsconfig próprio (`experimentalDecorators`, `emitDecoratorMetadata`). Resultado:
-811 erros falsos no typecheck do frontend, todos vindos de `backend/`
-(verificado: zero erros em `App.tsx`/arquivos do app).
+### 3. Frontend — Expo Doctor
 
-**Correção:** `tsconfig.json` da raiz agora exclui `backend/` (e os demais
-diretórios já tratados pela base do Expo). Nenhum erro de compilação do
-frontend foi ocultado — o backend continua com seu próprio `npm run typecheck`.
+Foram corrigidas dependências de `expo-font` e a versão de patch do React Native compatível com Expo SDK 54. O histórico de validação reporta 18/18 checks do Expo Doctor.
 
-### 3. Frontend — Expo Doctor com 3 falhas
+### 4. Backend — npm 10 vs npm 11
 
-- **Peer dep faltante:** `@expo/vector-icons` exige `expo-font`, que não estava
-  declarada. O npm havia instalado `expo-font@58.0.8` (versão de um SDK futuro)
-  no topo da árvore, duplicando com o `expo-font@14.0.12` usado pelo Expo 54.
-- **Módulo nativo duplicado:** duas versões de `expo-font` instaladas.
-- **Patch incompatível:** `react-native@0.81.4` contra o esperado pelo SDK 54
-  (`0.81.5`).
+O lockfile do backend foi sincronizado para ser aceito pelo npm do Node 22 usado pelo CI. A instalação reproduzível foi confirmada no workflow atual.
 
-**Correção:** `expo-font@~14.0.12` declarada explicitamente (deduplicada para a
-versão do SDK 54) e `react-native` movida para `0.81.5` — patch dentro da mesma
-linha 0.81/SDK 54, **sem atualização de Expo SDK**. `expo` permanece em
-`54.0.37`. Resultado: 18/18 checks do expo-doctor.
+### 5. Backend — ts-jest
 
-### 4. Backend — `npm ci` falhava no CI (npm 10 vs npm 11)
+A opção `isolatedModules` foi movida para `compilerOptions` do TypeScript para evitar configuração depreciada.
 
-O `backend/package-lock.json` havia sido gerado com **npm 11**, que grava
-`webpack@5.112.2` como instalação de peer no topo da árvore. O npm 10 —
-embutido no Node 22 usado pelo CI — rejeita esse layout:
+### 6. Docker e runtime
 
-```
-npm error `npm ci` can only install packages when your package.json and
-package-lock.json are in sync. Missing: webpack@5.112.2 from lock file
-```
+O `Dockerfile` foi ajustado para que o build NestJS gere `dist/main.js` sem incluir scripts Prisma no bundle da aplicação. A construção da imagem passou no run 41506231664.
 
-Como `npm ci` é a primeira etapa do job `quality`, **todo o job falhava antes
-dos testes**, e o job `docker` era ignorado por depender dele.
+### 7. Seed sem segredo e sem contas demonstrativas em produção
 
-**Correção:** lock regenerado com npm 10 (+43 linhas, apenas a entrada aninhada
-`@nestjs/cli/node_modules/webpack/node_modules/webpack` que o npm 10 exige).
-Validado com `npm ci` em **ambas** as versões (10 e 11), em diretório limpo.
+O seed exige `SEED_PASSWORD` explícita e recusa execução em `NODE_ENV=production`. O seed de demonstração não deve ser usado como mecanismo de bootstrap de produção.
 
-### 5. Backend — configuração depreciada do ts-jest
+### 8. Teste de carga e preparação dos dados
 
-O Jest estava configurado com `isolatedModules: true` dentro das opções do
-`ts-jest` (opção depreciada, removida no ts-jest v30), gerando warning a cada
-execução.
-
-**Correção:** `isolatedModules` movido para `compilerOptions` do
-`backend/tsconfig.json`, forma suportada. Typecheck, testes e build revalidados.
-
-### 6. Docker — ignorado por cascata
-
-O Dockerfile e o `docker-compose.yml` foram revisados e **não contêm falhas
-impeditivas** (verificado por simulação offline dos estágios `deps`, `build` e
-`runtime`, já que o ambiente desta revisão não possui Docker):
-
-- `npm ci` do estágio `deps` funciona sem `schema.prisma` no contexto (o
-  `.dockerignore` já exclui `node_modules`, `dist`, `.env`); a geração do
-  Prisma Client ocorre no estágio `build`, onde o schema está presente.
-- `npx prisma generate && npm run build` produz `dist/main.js` válido.
-- O boot do estágio `runtime` inicializa todos os módulos, mapeia as rotas e
-  conecta no banco via `PrismaService.onModuleInit` (falhou na simulação
-  apenas pela ausência do servidor Postgres, como esperado).
-- A migração `20261031000000_init` está 100% em sincronia com
-  `prisma/schema.prisma` (DDL gerado pelo Prisma idêntico ao arquivo).
-
-O job Docker passará a rodar assim que o `quality` ficar verde, sem alterações
-no Dockerfile.
-
-### 7. Backend — senha padrão do seed eliminada
-
-O `prisma/seed.ts` usava `process.env.SEED_PASSWORD ?? 'SenhaForte123'`:
-sem a variável definida, o seed criava contas com uma senha previsível
-(em qualquer ambiente, inclusive produção).
-
-**Correção:** o fallback foi removido. Agora o seed **exige** `SEED_PASSWORD`
-explícita e, quando `NODE_ENV=production`, exige no mínimo 16 caracteres —
-recusando a execução caso contrário (a antiga `SenhaForte123`, com 13
-caracteres, é rejeitada automaticamente em produção). O CI passou a fornecer
-`SEED_PASSWORD` de teste e o `docker-compose.yml` a de desenvolvimento.
-
-Validado localmente: sem variável → exit 1 com mensagem clara; produção +
-senha fraca → exit 1; senha forte → segue até a conexão com o banco.
-
-> **Nota histórica:** a exigência de 16 caracteres em produção citada acima
-> foi o primeiro passo e foi **substituída** pelo bloqueio total descrito no
-> item 8 — uma senha forte não evita a criação de contas de demonstração
-> em ambiente real.
-
-### 8. Backend — seed sem senha em logs e bloqueado em produção
-
-Duas correções de segurança subsequentes no `prisma/seed.ts`:
-
-**a) Senha em texto puro nos logs (commit `705c51d`).** O JSON final do
-seed imprimia `credenciais.senha` com o valor de `SEED_PASSWORD`, expondo a
-senha em logs de CI e consoles de desenvolvimento. O campo foi substituído
-por `senhaConfigurada: true`, preservando e-mails e IDs de demonstração.
-Verificado por varredura em `src/` e `prisma/` que **nenhum outro log** do
-backend imprime a senha ou o `SEED_PASSWORD` em texto puro (o hash bcrypt
-persistido no banco não é logado; a mensagem de erro de produção imprimia
-apenas o comprimento, nunca o valor).
-
-**b) Bloqueio total em produção.** A regra anterior (mínimo de 16
-caracteres) ainda permitia rodar o seed em produção com senha forte — mas o
-seed é **demonstrativo**: cria planos, restaurante, cliente, endereço e
-entregador de teste usando o mesmo hash para todos. Essas contas não podem
-existir em ambiente real por nenhuma configuração de senha. Agora, com
-`NODE_ENV=production`, o seed recusa a execução integralmente (exit 1 com
-mensagem explícita), independentemente de `SEED_PASSWORD`.
-
-Comportamento validado localmente:
-
-| Cenário | Resultado |
-|---|---|
-| `NODE_ENV=production` (com ou sem senha forte) | exit 1 — "Seed recusado em produção" |
-| Desenvolvimento sem `SEED_PASSWORD` | exit 1 — exige variável explícita |
-| Desenvolvimento (`docker-compose`) com senha | executa normalmente |
-| Teste/CI com `SEED_PASSWORD` de teste | executa normalmente |
-
-> **Atenção para o futuro:** em produção, a carga inicial de dados (ex.:
-> planos Starter/Pro) deverá usar um mecanismo próprio e não-demo — este
-> seed não é mais um caminho válido para isso.
+O Compose de carga usa banco descartável, provedor MOCK e bind em loopback. O seed cria 10.000 clientes e endereços fictícios distintos. O alvo remoto é bloqueado por padrão no script k6; qualquer staging remoto requer autorização explícita.
 
 ## Pendências abertas
 
-1. **Vulnerabilidades transitivas do Expo (30, sendo 3 high)** — bloqueadas
-   pela atualização do Expo SDK (tarefa separada). A auditoria permanece
-   visível nos logs com `continue-on-error`; **remover a exceção após o
-   upgrade para SDK ≥ 58**.
-2. ~~Senha padrão do seed~~ — **resolvida**: default eliminado (item 7),
-   senha removida dos logs e produção bloqueada (item 8).
-3. **Confirmação da execução dos workflows no GitHub Actions** — o
-   `docker build`, a inicialização dos containers, a conexão com o
-   PostgreSQL e a aplicação de migrações ainda precisam ser confirmados pelo
-   job `docker` do `backend-ci` (esta revisão foi feita sem Docker
-   disponível; os estágios foram simulados). Os status checks dos commits
-   ainda não puderam ser verificados de fora do repositório (repo privado,
-   sem token nesta revisão). CI verde local **não** substitui essa
-   validação — confirmar na aba Actions do GitHub.
+1. **Login acima do SLO no baseline de 100 VUs:** medir separadamente consulta de usuário, bcrypt, JWT e persistência do refresh token.
+2. **Falhas HTTP no diagnóstico de carga:** investigar o ponto de degradação; o teste chegou a aproximadamente 200 VUs ativos e foi interrompido quando a taxa de erro chegou a ~5,08%.
+3. **Rate limiting distribuído:** o guard atual usa memória local e não compartilha contadores entre réplicas.
+4. **Staging:** configurar ambiente real de homologação com API, banco e serviços isolados.
+5. **Carga distribuída:** configurar geradores k6 independentes e consolidar métricas de todas as máquinas.
+6. **Vulnerabilidades do Expo SDK 54:** auditoria anterior identificou 30 vulnerabilidades transitivas (1 low, 26 moderate e 3 high); revisar e corrigir sem aplicar atualização forçada incompatível.
+7. **Observabilidade:** preservar métricas e relatórios de cada execução e ampliar alertas.
+8. **Alta disponibilidade:** múltiplas réplicas, failover, backup e recuperação ainda precisam de teste.
 
-## Vulnerabilidades pendentes (frontend)
+## Vulnerabilidades pendentes do frontend
 
-`npm audit` na raiz: **30 vulnerabilidades (1 low, 26 moderate, 3 high)**.
-Todas são transitivas do toolchain do Expo SDK 54 e **nenhuma pode ser corrigida
-com segurança nesta tarefa**: as correções existentes exigem
-`npm audit fix --force`, que instalaria `expo@58` — atualização de SDK tratada
-em tarefa separada.
+A auditoria anterior reportou 30 vulnerabilidades transitivas (1 low, 26 moderate e 3 high), associadas ao toolchain do Expo SDK 54. A etapa aparece nos logs, mas possui exceção de continuidade enquanto a atualização de SDK é tratada separadamente.
 
-| Severidade | Pacote | Contexto |
+| Severidade | Pacote | Contexto registrado |
 |---|---|---|
-| high | `postcss` (≤8.5.22) | via `@expo/metro-config` (ferramenta de build, não vai para o bundle do app) |
-| high | `node-forge` (≤1.4.0) | via toolchain do Expo (TLS/assinatura) |
-| high | `image-size` (0.6.3–2.0.2) | via toolchain do Expo (processamento de assets) |
-| moderate | `uuid`, `deepmerge`, `glob`, `minimatch` etc. | via `@expo/cli`, `xcode` e demais pacotes do SDK 54 |
+| high | `postcss` | via `@expo/metro-config` |
+| high | `node-forge` | toolchain Expo |
+| high | `image-size` | processamento de assets |
+| moderate | `uuid`, `deepmerge`, `glob`, `minimatch` etc. | dependências transitivas Expo |
 
-Por isso a etapa `Dependency security audit` do workflow de frontend roda com
-`continue-on-error: true`: ela continua **visível no log** como sinalização,
-mas não bloqueia o pipeline por vulnerabilidades que só a atualização de SDK
-resolve. **Remova `continue-on-error` após a atualização para o Expo SDK ≥ 58.**
+Não executar `npm audit fix --force` sem revisão do impacto na versão do Expo SDK.
 
-Não foram introduzidos `overrides`, downgrades de versão principal nem
-`npm audit fix --force`.
-
-## Restrição importante: versão do npm
-
-Os dois `package-lock.json` (raiz e `backend/`) estão sincronizados e
-validados para **npm 10 e npm 11**. Ao atualizar dependências:
-
-1. Prefira `npm ci` para instalações (reproduzibilidade).
-2. Se regenerar um lock com uma versão mais nova do npm, valide com a versão
-   do CI (npm do Node 22) antes de commitar:
-   `npx -y npm@10 ci` em `backend/` e na raiz.
-3. **Não** troque `npm ci` por `npm install` no workflow para "consertar" CI
-   quebrado — isso mascara dessincronizações de lock como a descrita no item 1.
-
-## Como validar localmente (equivalente ao CI)
+## Como validar localmente
 
 ```bash
 # Frontend (raiz)
@@ -228,5 +108,7 @@ npm run lint
 npm run typecheck
 npm test -- --runInBand
 npm run build
-# migrações + seed exigem PostgreSQL (ver backend/README.md)
+# migrations + seed exigem PostgreSQL descartável
 ```
+
+Para os testes de carga, consulte [backend/load-tests/README.md](../backend/load-tests/README.md) e [docs/10K_READINESS_MASTER_CHECKLIST.md](10K_READINESS_MASTER_CHECKLIST.md).

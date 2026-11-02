@@ -14,7 +14,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)
 ![Platform](https://img.shields.io/badge/Android%20%7C%20iOS-ready%20for%20testing-FF2438)
 
-[Explorar o código](App.tsx) · [Preparação para release](docs/RELEASE_CHECKLIST.md) · [Contrato do backend](docs/BACKEND_INTEGRATION.md) · [Contribuir](CONTRIBUTING.md)
+[Explorar o código](App.tsx) · [Preparação para release](docs/RELEASE_CHECKLIST.md) · [Plano 10.000 usuários](docs/10K_READINESS_MASTER_CHECKLIST.md) · [Contrato do backend](docs/BACKEND_INTEGRATION.md) · [Contribuir](CONTRIBUTING.md)
 
 </div>
 
@@ -24,7 +24,7 @@
 
 O NEXUS Delivery está sendo construído como um aplicativo de delivery multiplataforma, com identidade visual **preta, vermelha e branca**, hierarquia visual forte e fluxos claros do catálogo ao acompanhamento do pedido.
 
-Este repositório é dedicado ao **frontend do cliente**. O backend será conectado separadamente, sem acoplar a interface a um banco de dados ou a credenciais privadas.
+Este repositório mantém o frontend do cliente e o backend em `backend/`. A presença de uma tela não significa que o fluxo esteja integrado ao serviço real.
 
 ## 🎨 Identidade visual
 
@@ -48,16 +48,17 @@ A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nex
 - **Relacionamento:** histórico, avaliações, perfil, preferências, notificações e ajuda.
 - **Navegação:** fluxo mobile, estados vazios e feedbacks de interação.
 
-> Os fluxos de conta, pagamento, pedidos, estoque e rastreamento ainda usam demonstrações locais. A presença de uma tela não significa que o serviço de backend já exista.
+> Os fluxos de conta, pagamento, pedidos, estoque e rastreamento no frontend ainda incluem demonstrações locais. A autenticação e as regras de negócio do backend não significam que o aplicativo já esteja conectado a elas.
 
 ## 🧰 Stack
 
 - React Native
 - Expo SDK 54
-- TypeScript com modo `strict`
+- TypeScript com modo strict
 - React Native Animated
 - GitHub Actions para verificação automática
-- EAS Build com perfis de development, preview e production
+- EAS Build com perfis development, preview e production
+- Backend NestJS, Prisma e PostgreSQL em `backend/`
 
 ## 🚀 Executar localmente
 
@@ -94,13 +95,11 @@ npx eas-cli build --profile production --platform ios
 
 Uma build não significa que o aplicativo está aprovado para publicação. Revise os requisitos de backend, privacidade, pagamento, assets, assinatura e testes antes de submeter às lojas.
 
-## 🔌 Preparado para receber o backend
+## 🔌 Integração do backend
 
-O contrato de integração está documentado em [`docs/BACKEND_INTEGRATION.md`](docs/BACKEND_INTEGRATION.md). Ele descreve recursos sugeridos para sessão, perfil, endereços, catálogo, favoritos, cotações, pedidos, pagamentos, avaliações, suporte e notificações.
+O contrato de integração está documentado em [`docs/BACKEND_INTEGRATION.md`](docs/BACKEND_INTEGRATION.md). Valores com prefixo `EXPO_PUBLIC_` são incorporados ao aplicativo e **não podem conter segredos**.
 
-Para iniciar a configuração local, use [`.env.example`](.env.example) como referência. Valores com prefixo `EXPO_PUBLIC_` são incorporados ao aplicativo e **não podem conter segredos**.
-
-Princípios importantes:
+Princípios:
 - API acessada por HTTPS; o app nunca conecta diretamente ao banco.
 - Backend como fonte de verdade para preço, estoque, cupom, pedido e pagamento.
 - Criação idempotente de pedidos e validação transacional de estoque.
@@ -112,45 +111,35 @@ Princípios importantes:
 
 - [CI/CD e vulnerabilidades pendentes](docs/CI-CD.md)
 - [Checklist de release](docs/RELEASE_CHECKLIST.md)
+- [Checklist mestre de 10.000 usuários](docs/10K_READINESS_MASTER_CHECKLIST.md)
+- [Escalabilidade — medições e critérios](docs/SCALABILITY_10K.md)
+- [Segurança de pagamentos e LGPD](docs/PAYMENT_SECURITY_LGPD.md)
+- [Checklist de entregadores](docs/DELIVERY_BACKEND_CHECKLIST.md)
 - [Orientações de contribuição](CONTRIBUTING.md)
-- [Relatar bug](.github/ISSUE_TEMPLATE/bug_report.md)
-- [Sugerir melhoria](.github/ISSUE_TEMPLATE/feature_request.md)
 - [Política de segurança](SECURITY.md)
 
 ## 🧩 Backend
 
-A especificação técnica do backend está implementada em [`backend/`](backend/README.md)
-(NestJS + Prisma + PostgreSQL): multi-tenant, pedidos e entregas com máquina de estados,
-pagamentos com adapter de gateway, ledger de partida dobrada, webhooks idempotentes,
-estornos, repasses e conciliação. Consulte o README do backend para rodar com Docker
-Compose, credenciais de seed e contratos da API (`/api/docs`).
+A implementação do backend está em [`backend/README.md`](backend/README.md) (NestJS + Prisma + PostgreSQL): multi-tenant, pedidos e entregas com máquina de estados, adapter de pagamento, ledger, webhooks, estornos, repasses e conciliação.
 
 ## ⚠️ Estado atual — transparência
-
-O projeto é um **frontend em desenvolvimento**, não uma versão pronta para operação comercial.
 
 | Área | Situação atual |
 |---|---|
 | Interface e navegação | Fluxos de demonstração implementados |
-| Autenticação | Sem autenticação real |
-| Persistência | Sem conta/banco persistente |
-| Estoque e disponibilidade | Dados demonstrativos |
-| Pagamentos | Sem cobrança real ou QR Pix válido |
-| Rastreamento | Sem GPS ou eventos reais |
-| Backend | Implementado em `backend/` (homologação com provider MOCK/Asaas sandbox) |
+| Autenticação no frontend | Ainda sem integração completa com backend |
+| Persistência no frontend | Ainda usa dados demonstrativos em fluxos locais |
+| Estoque e disponibilidade | Backend implementado; integração do frontend pendente |
+| Pagamentos | Backend com MOCK/adapter; cobrança real e fluxo de produção pendentes |
+| Rastreamento | Fluxo real de GPS/eventos ainda precisa ser concluído |
+| Backend | Qualidade e Docker passaram no CI; testes de carga ainda reprovam thresholds |
+| Capacidade de 10.000 usuários | Meta não certificada; staging e teste distribuído pendentes |
 | Painel administrativo web | Fora deste repositório |
 | Testes físicos e submissão às lojas | Ainda necessários |
 
-## 🗺️ Próximas etapas
+## Próximas etapas
 
-- [ ] Revisar visual e comportamento em aparelhos Android/iOS.
-- [ ] Finalizar e configurar ícones, splash screen e assets licenciados.
-- [ ] Separar componentes, tipos, dados mockados e camada de serviços à medida que a integração evoluir.
-- [ ] Integrar API de homologação (`EXPO_PUBLIC_API_URL`) e implementar loading, erro, retry e offline.
-- [ ] Adicionar testes de unidade, integração e fluxos críticos.
-- [ ] Integrar pagamento, notificações e tracking reais com validação de servidor.
-- [ ] Concluir revisão de acessibilidade, privacidade e segurança.
-- [ ] Gerar builds assinadas e concluir checklist das lojas.
+Consulte o [checklist mestre de 10.000 usuários](docs/10K_READINESS_MASTER_CHECKLIST.md) para a sequência operacional. O projeto não deve ser considerado pronto para operação comercial até que os critérios de release, segurança, carga, recuperação e integração sejam concluídos.
 
 ---
 
