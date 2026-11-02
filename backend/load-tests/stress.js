@@ -99,7 +99,7 @@ export const options = SMOKE
       },
       thresholds: {
         http_req_failed: [{
-          threshold: "rate<0.02",
+          threshold: LOAD_TEST_DIAGNOSTIC ? "rate<0.05" : "rate<0.02",
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
@@ -108,18 +108,20 @@ export const options = SMOKE
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
-        read_duration: [{
-          threshold: "p(95)<1000",
-          abortOnFail: true,
-          delayAbortEval: "20s",
-        }],
-        create_order_duration: [{
-          threshold: "p(95)<4000",
-          abortOnFail: true,
-          delayAbortEval: "20s",
-        }],
+        ...(!LOAD_TEST_DIAGNOSTIC ? {
+          read_duration: [{
+            threshold: "p(95)<1000",
+            abortOnFail: true,
+            delayAbortEval: "20s",
+          }],
+          create_order_duration: [{
+            threshold: "p(95)<4000",
+            abortOnFail: true,
+            delayAbortEval: "20s",
+          }],
+        } : {}),
         checks: [{
-          threshold: "rate>0.98",
+          threshold: LOAD_TEST_DIAGNOSTIC ? "rate>0.95" : "rate>0.98",
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
