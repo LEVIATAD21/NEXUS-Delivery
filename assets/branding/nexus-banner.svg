@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520" role="img" aria-labelledby="title desc">
+  <title id="title">NEXUS Delivery</title>
+  <desc id="desc">Banner escuro com identidade vermelha NEXUS Delivery.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080808"/>
+      <stop offset=".58" stop-color="#111111"/>
+      <stop offset="1" stop-color="#21080d"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff2438"/>
+      <stop offset="1" stop-color="#ff6470"/>
+    </linearGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="520" rx="28" fill="url(#bg)"/>
+  <rect width="1600" height="520" rx="28" fill="url(#grid)"/>
+  <circle cx="1320" cy="250" r="210" fill="#ff2438" opacity=".13" filter="url(#glow)"/>
+  <path d="M1040 520 1510 50M1170 520 1600 90M1320 520 1600 240" stroke="#ff2438" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M0 430H720" stroke="url(#red)" stroke-width="4"/>
+  <rect x="104" y="98" width="8" height="220" rx="4" fill="url(#red)"/>
+  <text x="148" y="190" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" letter-spacing="9">DELIVERY PLATFORM</text>
+  <text x="142" y="300" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="108" font-weight="900" letter-spacing="-4">NEXUS</text>
+  <text x="148" y="362" fill="#ff4051" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="700" letter-spacing="8">DELIVERY</text>
+  <text x="148" y="425" fill="#c7c7c7" font-family="Arial, Helvetica, sans-serif" font-size="23" letter-spacing="1">Seu pedido. Seu ritmo. Seu NEXUS.</text>
+  <g transform="translate(1250 164)">
+    <circle cx="100" cy="100" r="112" fill="none" stroke="#ff2438" stroke-opacity=".42" stroke-width="2"/>
+    <circle cx="100" cy="100" r="84" fill="#151515" stroke="#ff2438" stroke-width="3"/>
+    <path d="M45 65H77L123 135H155V105H123L77 35H45V65ZM45 105H77V135H45V105ZM123 35H155V65H123V35Z" fill="#ff2438"/>
+  </g>
+  <text x="1480" y="478" text-anchor="end" fill="#777777" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="4">BUILT TO MOVE</text>
+</svg>
