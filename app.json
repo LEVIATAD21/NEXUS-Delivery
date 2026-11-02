@@ -9,9 +9,6 @@
     "scheme": "nexusdelivery",
     "backgroundColor": "#080808",
     "primaryColor": "#FF2438",
-    "splash": {
-      "backgroundColor": "#080808"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "br.com.nexusdelivery.app",
