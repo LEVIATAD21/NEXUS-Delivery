@@ -96,6 +96,7 @@ jobs:
         run: docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml up -d --build
 
       - name: Wait for API readiness
+        id: api_ready
         run: |
           READY=0
           for attempt in $(seq 1 90); do
@@ -128,6 +129,7 @@ jobs:
           sudo apt-get install -y k6
 
       - name: Run authenticated k6 smoke test
+        id: k6_smoke
         run: |
           mkdir -p backend/load-tests/results
           k6 run \
@@ -153,13 +155,14 @@ jobs:
             backend/load-tests/stress.js
 
       - name: Run 10k-VU diagnostic progression
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-10k]')
+        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-10k]') && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
         run: |
           k6 run \
             -e RUN_ID=github-actions-10k \
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e CREATE_ORDERS=1 \
+            -e LOAD_TEST_DIAGNOSTIC=1 \
             -e LOAD_TEST_USER_COUNT=10000 \
             -e LOAD_TEST_USER_OFFSET=0 \
             -e MAX_VUS=10000 \

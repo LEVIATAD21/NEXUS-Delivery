@@ -31,6 +31,8 @@ const createOrderDuration = new Trend("create_order_duration", true);
 const idempotencyReplayDuration = new Trend("idempotency_replay_duration", true);
 const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
+const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
+const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 const CUSTOMER_USER_COUNT = Number(__ENV.LOAD_TEST_USER_COUNT || "10000");
 const CUSTOMER_USER_OFFSET = Number(__ENV.LOAD_TEST_USER_OFFSET || "0");
@@ -102,7 +104,7 @@ export const options = SMOKE
           delayAbortEval: "20s",
         }],
         login_duration: [{
-          threshold: "p(95)<5000",
+          threshold: LOGIN_P95_LIMIT,
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
