@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
+import { Trend } from "k6/metrics";
 
 const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
 // k6 runtime não implementa a classe global URL; valide a origem sem depender dela.
@@ -24,6 +25,10 @@ if (!isLocalTarget && __ENV.ALLOW_REMOTE_TARGET !== "STAGING_ONLY") {
 }
 const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
 const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
+const loginDuration = new Trend("login_duration", true);
+const readDuration = new Trend("read_duration", true);
+const createOrderDuration = new Trend("create_order_duration", true);
+const idempotencyReplayDuration = new Trend("idempotency_replay_duration", true);
 const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -93,10 +98,25 @@ export const options = SMOKE
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
-        http_req_duration: [{
-          threshold: "p(95)<3000",
+        login_duration: [{
+          threshold: "p(95)<5000",
           abortOnFail: true,
-          delayAbortEval: "30s",
+          delayAbortEval: "20s",
+        }],
+        read_duration: [{
+          threshold: "p(95)<1000",
+          abortOnFail: true,
+          delayAbortEval: "20s",
+        }],
+        create_order_duration: [{
+          threshold: "p(95)<4000",
+          abortOnFail: true,
+          delayAbortEval: "20s",
+        }],
+        idempotency_replay_duration: [{
+          threshold: "p(95)<1000",
+          abortOnFail: true,
+          delayAbortEval: "20s",
         }],
         checks: [{
           threshold: "rate>0.98",
@@ -123,6 +143,7 @@ function login(path, payload, label) {
     tags: { endpoint: path, operation: "login" },
     timeout: "10s",
   });
+  loginDuration.add(response.timings.duration);
 
   if (response.status < 200 || response.status >= 300) {
     throw new Error("[NEXUS] Login de " + label + " falhou: HTTP " + response.status + "; " + responseError(response));
@@ -209,6 +230,7 @@ function get(path, description, authenticated = true, bearerToken = null) {
     tags: { endpoint: path },
     timeout: "10s",
   });
+  readDuration.add(response.timings.duration);
   verify(response, description);
   return response;
 }
@@ -254,6 +276,7 @@ function createOrderOnce(addressResponse) {
   };
 
   const created = http.post(BASE + "/orders", JSON.stringify(payload), params);
+  createOrderDuration.add(created.timings.duration);
   verify(created, "Criar pedido");
   let orderId = "";
   try {
@@ -267,6 +290,7 @@ function createOrderOnce(addressResponse) {
 
   if (SMOKE) {
     const replay = http.post(BASE + "/orders", JSON.stringify(payload), params);
+    idempotencyReplayDuration.add(replay.timings.duration);
     verify(replay, "Replay idempotente do pedido");
     let replayId = "";
     try {
