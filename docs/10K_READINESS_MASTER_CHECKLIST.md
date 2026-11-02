@@ -15,13 +15,13 @@
 - **Não presumir:** nenhum endpoint, segredo, ambiente de staging ou serviço externo pode ser inventado para fechar uma pendência.
 
 Documentos relacionados:
-- Preparação para release: `docs/RELEASE_CHECKLIST.md`
-- Plano anterior de escalabilidade: `docs/SCALABILITY_10K.md`
-- CI/CD e histórico de correções: `docs/CI-CD.md`
-- Integração do backend: `docs/BACKEND_INTEGRATION.md`
-- Requisitos de cadastro e segurança de entregadores: `docs/DELIVERY_BACKEND_CHECKLIST.md`
-- Segurança de pagamentos e privacidade: `docs/PAYMENT_SECURITY_LGPD.md`
-- Testes k6: `backend/load-tests/README.md`
+- Preparação para release: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
+- Plano de escalabilidade: [SCALABILITY_10K.md](SCALABILITY_10K.md)
+- CI/CD e histórico de correções: [CI-CD.md](CI-CD.md)
+- Integração do backend: [BACKEND_INTEGRATION.md](BACKEND_INTEGRATION.md)
+- Requisitos de cadastro e segurança de entregadores: [DELIVERY_BACKEND_CHECKLIST.md](DELIVERY_BACKEND_CHECKLIST.md)
+- Segurança de pagamentos e privacidade: [PAYMENT_SECURITY_LGPD.md](PAYMENT_SECURITY_LGPD.md)
+- Testes k6: [backend/load-tests/README.md](../backend/load-tests/README.md)
 
 ## 1. Estado verificado do repositório
 
