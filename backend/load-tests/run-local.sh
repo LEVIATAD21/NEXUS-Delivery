@@ -119,7 +119,7 @@ fi
 echo "[3/5] Executando preflight e smoke test..."
 SMOKE_LOG="$RESULTS_DIR/smoke-$RUN_ID.log"
 
-if ! k6 run -e SMOKE=1 -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" "$STRESS_SCRIPT" 2>&1 | tee "$SMOKE_LOG"; then
+if ! k6 run -e SMOKE=1 -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 "$STRESS_SCRIPT" 2>&1 | tee "$SMOKE_LOG"; then
   echo "SMOKE TEST FALHOU. A rampa de carga NÃO será iniciada."
   echo "Log: $SMOKE_LOG"
   "${COMPOSE[@]}" -p "$PROJECT" -f "$COMPOSE_FILE" logs --tail 100
@@ -130,7 +130,7 @@ echo "[4/5] Smoke test aprovado. Iniciando rampa progressiva até $MAX_VUS VUs."
 STRESS_LOG="$RESULTS_DIR/stress-$RUN_ID.log"
 SUMMARY="$RESULTS_DIR/summary-$RUN_ID.json"
 
-k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e MAX_VUS="$MAX_VUS" "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
+k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 -e MAX_VUS="$MAX_VUS" "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
 K6_PID=$!
 tail -n 15 -F "$STRESS_LOG" &
 TAIL_PID=$!

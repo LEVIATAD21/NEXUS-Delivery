@@ -26,11 +26,13 @@ services:
       PAYMENT_PROVIDER: MOCK
       MOCK_WEBHOOK_TOKEN: nexus-loadtest-mock-token
       SEED_PASSWORD: NexusLoadTest2026!Local
+      LOAD_TEST_USER_COUNT: "10000"
     ports:
       - "127.0.0.1:${NEXUS_LOADTEST_PORT:-13001}:3000"
     command: >
       sh -c "npx prisma migrate deploy &&
              npx prisma db seed &&
+             npx ts-node prisma/load-test-seed.ts &&
              node dist/main.js"
 
 volumes:

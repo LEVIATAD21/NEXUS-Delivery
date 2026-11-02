@@ -72,3 +72,15 @@ configurado para confiar em um salto de proxy. O teste mantém o limite padrão 
 backend (120 requisições por minuto por IP/rota); não desliga a proteção para
 fabricar um resultado melhor. Não copie os endereços sintéticos nem a configuração
 de proxy para uma API pública.
+
+## Dados de teste com contas distintas
+
+O banco temporário cria até 10.000 clientes com e-mails de teste distintos e
+um endereço principal para cada conta. Cada VU usa sua própria conta quando
+MAX_VUS é menor ou igual a LOAD_TEST_USER_COUNT. As senhas são hashes de uma
+única senha fictícia; esses dados existem apenas no volume temporário do Compose
+e são removidos no cleanup.
+
+O cenário principal representa clientes autenticados. O smoke test também
+autentica os perfis de restaurante e entregador, mas não representa 10.000
+restaurantes ou 10.000 entregadores.

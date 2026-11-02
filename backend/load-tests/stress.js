@@ -6,6 +6,15 @@ const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
 const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
+const CUSTOMER_USER_COUNT = Number(__ENV.LOAD_TEST_USER_COUNT || "10000");
+if (!Number.isInteger(CUSTOMER_USER_COUNT) || CUSTOMER_USER_COUNT < 1 || CUSTOMER_USER_COUNT > 10000) {
+  throw new Error("LOAD_TEST_USER_COUNT deve ser um inteiro entre 1 e 10000.");
+}
+
+function customerEmailForVu(vu) {
+  const index = ((Math.max(1, vu) - 1) % CUSTOMER_USER_COUNT) + 1;
+  return "load-user-" + String(index).padStart(5, "0") + "@example.test";
+}
 
 function clientIp() {
   if (__VU <= 0) return "198.51.100.10";
@@ -143,7 +152,13 @@ export function setup() {
     tipo: "COURIER",
   }, "entregador");
 
-  console.log("[NEXUS] Preflight aprovado: API, PostgreSQL e os três perfis de teste autenticaram.");
+  login("/auth/login", {
+    email: customerEmailForVu(1),
+    senha: PASSWORD,
+    tipo: "CUSTOMER",
+  }, "cliente de carga");
+
+  console.log("[NEXUS] Preflight aprovado: API, PostgreSQL, três perfis e cliente único de carga autenticaram.");
   return { ready: true };
 }
 
@@ -171,31 +186,16 @@ function get(path, description, authenticated = true) {
 }
 
 function authenticate() {
-  const role = (__VU - 1) % 10;
-
-  if (role >= 6 && role < 8) {
-    token = login("/restaurants/" + RESTAURANT_ID + "/login", {
-      email: "financeiro@cantina.com",
-      senha: PASSWORD,
-    }, "restaurante");
-  } else if (role >= 8) {
-    token = login("/auth/login", {
-      email: "joao@entregador.com",
-      senha: PASSWORD,
-      tipo: "COURIER",
-    }, "entregador");
-  } else {
-    token = login("/auth/login", {
-      email: "ana@exemplo.com",
-      senha: PASSWORD,
-      tipo: "CUSTOMER",
-    }, "cliente");
-  }
+  const email = customerEmailForVu(__VU);
+  token = login("/auth/login", {
+    email,
+    senha: PASSWORD,
+    tipo: "CUSTOMER",
+  }, "cliente VU " + __VU);
 }
 
 export default function () {
   if (!token) authenticate();
-  const role = (__VU - 1) % 10;
 
   if (__ITER === 0) {
     get("/restaurants?page=1&pageSize=20", "Restaurantes", false);
@@ -203,20 +203,9 @@ export default function () {
     get("/restaurants/" + RESTAURANT_ID + "/menu", "Cardápio", false);
   }
 
-  if (role < 6) {
-    get("/customers/me", "Perfil do cliente");
-    get("/customers/me/addresses", "Endereços");
-    get("/orders", "Pedidos");
-  } else if (role < 8) {
-    get("/restaurants/me", "Perfil do restaurante");
-    get("/restaurants/me/plans", "Planos");
-    get("/restaurants/me/members", "Equipe");
-    get("/restaurants/me/products", "Produtos");
-  } else {
-    get("/couriers/me", "Perfil do entregador");
-    get("/deliveries/available", "Entregas disponíveis");
-    get("/deliveries/me", "Histórico de entregas");
-  }
+  get("/customers/me", "Perfil do cliente");
+  get("/customers/me/addresses", "Endereços");
+  get("/orders", "Pedidos");
 
   sleep(SMOKE ? 0.2 : 2 + Math.random() * 3);
 }
