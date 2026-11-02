@@ -15,6 +15,10 @@ interface Bucket {
   resetAt: number;
 }
 
+const CLEANUP_THRESHOLD = 5_000;
+const CLEANUP_INTERVAL_MS = 30_000;
+const MAX_BUCKETS = 250_000;
+
 /**
  * Rate limiting em memória (proteção básica por instância).
  * Em produção com múltiplas réplicas, trocar por Redis (ex.: @nestjs/throttler + storage).
@@ -22,6 +26,7 @@ interface Bucket {
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly buckets = new Map<string, Bucket>();
+  private lastCleanupAt = 0;
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
@@ -32,11 +37,24 @@ export class RateLimitGuard implements CanActivate {
     const current = this.buckets.get(key);
 
     if (!current || current.resetAt <= now) {
+      if (current) this.buckets.delete(key);
+      this.cleanup(now);
+
+      // Limite rígido de memória para cardinalidade muito alta de IP/rota.
+      if (this.buckets.size >= MAX_BUCKETS) {
+        throw new HttpException(
+          {
+            code: 'RATE_LIMIT_CAPACITY',
+            message: 'Proteção temporariamente saturada. Tente novamente.',
+          },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+
       this.buckets.set(key, {
         count: 1,
         resetAt: now + this.config.rateLimitWindowMs,
       });
-      this.cleanup(now);
       return true;
     }
 
@@ -54,7 +72,15 @@ export class RateLimitGuard implements CanActivate {
   }
 
   private cleanup(now: number): void {
-    if (this.buckets.size < 5_000) return;
+    if (
+      this.buckets.size < CLEANUP_THRESHOLD ||
+      now - this.lastCleanupAt < CLEANUP_INTERVAL_MS
+    ) {
+      return;
+    }
+
+    // A varredura completa ocorre no máximo uma vez por intervalo.
+    this.lastCleanupAt = now;
     for (const [key, bucket] of this.buckets) {
       if (bucket.resetAt <= now) this.buckets.delete(key);
     }

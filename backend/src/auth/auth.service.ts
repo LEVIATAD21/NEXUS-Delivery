@@ -80,6 +80,31 @@ export class AuthService {
       return this.loginAdmin(email, dto.senha);
     }
 
+    // Quando o cliente informa o tipo da conta, consulta somente a tabela
+    // correspondente. Isso evita leituras desnecessárias e verificações
+    // sequenciais de bcrypt em logins de restaurante/entregador.
+    if (dto.tipo) {
+      let session: AuthSession | null = null;
+      switch (dto.tipo) {
+        case 'CUSTOMER':
+          session = await this.tryCustomer(email, dto.senha);
+          break;
+        case 'RESTAURANT':
+          session = await this.tryRestaurantMember(email, dto.senha);
+          break;
+        case 'COURIER':
+          session = await this.tryCourier(email, dto.senha);
+          break;
+      }
+
+      if (session) return session;
+      throw DomainError.unauthorized(
+        'AUTH_INVALID_CREDENTIALS',
+        'Credenciais inválidas',
+      );
+    }
+
+    // Compatibilidade: sem tipo explícito, mantém a busca legada por e-mail.
     const candidates: Array<() => Promise<AuthSession | null>> = [
       () => this.tryCustomer(email, dto.senha),
       () => this.tryRestaurantMember(email, dto.senha),

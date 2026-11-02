@@ -21,8 +21,8 @@ Pré-requisitos:
 3. Aplica as migrações e cria contas fictícias de seed.
 4. Publica a API apenas em `127.0.0.1:13001` (ou `NEXUS_LOADTEST_PORT`).
 5. Confirma health check e login dos perfis cliente, restaurante e entregador.
-6. Só depois do smoke test aprovado inicia a rampa do k6: 100 até 1.000 VUs.
-7. Monitora a memória disponível e interrompe o k6 se cair abaixo de 1,2 GiB.
+6. Só depois do smoke test aprovado inicia a rampa progressiva do k6, até MAX_VUS (limite de 10.000 VUs).
+7. Monitora a memória disponível e interrompe o k6 se cair abaixo de 1,2 GiB por padrão (ajustável com MIN_AVAILABLE_KB).
 8. Salva logs e resumo JSON em `backend/load-tests/results/`.
 9. Ao terminar, remove somente os containers, rede e volume temporários do projeto único criado para aquela execução.
 
@@ -46,3 +46,20 @@ O script não lê `backend/.env`; o banco e as credenciais de teste são isolado
 - Os VUs medem chamadas HTTP concorrentes neste ambiente local; não equivalem diretamente a clientes humanos em produção.
 
 Execute com `bash`, não use `source`. O script roda em um processo filho e não encerra o terminal interativo.
+
+## Teste de 10.000 usuários virtuais
+
+O script aceita até 10.000 VUs. Execute em um gerador de carga dimensionado:
+
+    MAX_VUS=10000 bash backend/load-tests/run-local.sh
+
+Não execute 10.000 VUs em uma máquina pequena. O gerador também consome CPU, memória, sockets e portas; se ele saturar primeiro, o resultado não mede o backend. O limite de memória interrompe a execução como proteção, não como aprovação.
+
+Para um ensaio representativo de 10.000 VUs:
+- use um gerador de carga dimensionado ou vários geradores k6 distribuídos;
+- mantenha o gerador separado do backend e do PostgreSQL;
+- monitore CPU, memória, pool de conexões, conexões ativas, locks e I/O do PostgreSQL;
+- avance por 100, 250, 500, 1.000, 2.500, 5.000, 7.500 e 10.000 VUs somente quando erros e P95 estiverem dentro dos thresholds;
+- mantenha o smoke test de autenticação aprovado antes de cada rampa.
+
+A rampa de 10.000 VUs é um cenário de teste, não uma garantia de capacidade. A capacidade real depende do hardware, número de réplicas, PostgreSQL, pool de conexões, rede, cache e perfil de requisições.

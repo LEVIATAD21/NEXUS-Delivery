@@ -10,7 +10,9 @@ RESULTS_DIR="$ROOT/backend/load-tests/results"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 PROJECT="nexus-k6-$RUN_ID"
 PORT="$(printenv NEXUS_LOADTEST_PORT || printf '13001')"
+MAX_VUS="$(printenv MAX_VUS || printf '1000')"
 BASE_URL="http://127.0.0.1:$PORT/api/v1"
+MIN_AVAILABLE_KB="$(printenv MIN_AVAILABLE_KB || printf '1258291')"
 SEED_PASSWORD="NexusLoadTest2026!Local"
 STACK_STARTED=0
 K6_PID=""
@@ -37,6 +39,16 @@ trap 'exit 130' INT TERM
 
 cd "$ROOT"
 mkdir -p "$RESULTS_DIR"
+
+if ! [[ "$MAX_VUS" =~ ^[1-9][0-9]*$ ]] || (( MAX_VUS > 10000 )); then
+  echo "ERRO: MAX_VUS deve ser um inteiro entre 1 e 10000."
+  exit 2
+fi
+
+if ! [[ "$MIN_AVAILABLE_KB" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERRO: MIN_AVAILABLE_KB deve ser um inteiro positivo em KiB."
+  exit 2
+fi
 
 if ! command -v k6 >/dev/null 2>&1; then
   echo "ERRO: k6 não está instalado. Instale-o antes de executar este script."
@@ -114,11 +126,11 @@ if ! k6 run -e SMOKE=1 -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSW
   exit 1
 fi
 
-echo "[4/5] Smoke test aprovado. Iniciando rampa progressiva até 1.000 VUs."
+echo "[4/5] Smoke test aprovado. Iniciando rampa progressiva até $MAX_VUS VUs."
 STRESS_LOG="$RESULTS_DIR/stress-$RUN_ID.log"
 SUMMARY="$RESULTS_DIR/summary-$RUN_ID.json"
 
-k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e MAX_VUS=1000 "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
+k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e MAX_VUS="$MAX_VUS" "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
 K6_PID=$!
 tail -n 15 -F "$STRESS_LOG" &
 TAIL_PID=$!
@@ -126,8 +138,8 @@ TAIL_PID=$!
 MEMORY_GUARD=0
 while kill -0 "$K6_PID" 2>/dev/null; do
   AVAILABLE_KB="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
-  if [[ -n "$AVAILABLE_KB" ]] && (( AVAILABLE_KB < 1258291 )); then
-    echo "[NEXUS] MemAvailable abaixo de 1.2 GiB. Interrompendo k6 de forma controlada." | tee -a "$STRESS_LOG"
+  if [[ -n "$AVAILABLE_KB" ]] && (( AVAILABLE_KB < MIN_AVAILABLE_KB )); then
+    echo "[NEXUS] MemAvailable abaixo do limite configurado (${MIN_AVAILABLE_KB} KiB). Interrompendo k6 de forma controlada." | tee -a "$STRESS_LOG"
     MEMORY_GUARD=1
     kill -INT "$K6_PID" 2>/dev/null || true
     break

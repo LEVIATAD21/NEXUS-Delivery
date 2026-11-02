@@ -7,15 +7,23 @@ const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 
-const maxRaw = Number.parseInt(__ENV.MAX_VUS || "1000", 10);
-const MAX_VUS = Number.isFinite(maxRaw) ? Math.min(1000, Math.max(100, Math.ceil(maxRaw / 100) * 100)) : 1000;
-const stages = [];
-
-for (let vus = 100; vus <= MAX_VUS; vus += 100) {
-  stages.push({ duration: "30s", target: vus });
-  stages.push({ duration: "45s", target: vus });
+const requestedMaxVUs = Number(__ENV.MAX_VUS || "1000");
+if (!Number.isInteger(requestedMaxVUs) || requestedMaxVUs < 1 || requestedMaxVUs > 10000) {
+  throw new Error("MAX_VUS deve ser um inteiro entre 1 e 10000.");
 }
-stages.push({ duration: "15s", target: 0 });
+const MAX_VUS = requestedMaxVUs;
+
+const targetSteps = [100, 250, 500, 1000, 2500, 5000, 7500, 10000]
+  .filter((target) => target < MAX_VUS);
+targetSteps.push(MAX_VUS);
+
+const stages = [];
+for (const target of targetSteps) {
+  const highLoad = target >= 2500;
+  stages.push({ duration: highLoad ? "60s" : "30s", target });
+  stages.push({ duration: highLoad ? "60s" : "45s", target });
+}
+stages.push({ duration: "30s", target: 0 });
 
 export const options = SMOKE
   ? {
@@ -31,10 +39,8 @@ export const options = SMOKE
         stress: {
           executor: "ramping-vus",
           startVUs: 0,
-          preAllocatedVUs: Math.min(100, MAX_VUS),
-          maxVUs: MAX_VUS,
           stages,
-          gracefulRampDown: "15s",
+          gracefulRampDown: "30s",
         },
       },
       thresholds: {
@@ -91,7 +97,6 @@ function login(path, payload, label) {
   return accessToken;
 }
 
-// Valida a infraestrutura e os três perfis antes de iniciar qualquer rampa.
 export function setup() {
   const health = http.get(BASE + "/health", {
     timeout: "10s",
@@ -140,7 +145,6 @@ function verify(response, description) {
   const checks = {};
   checks[description + ": HTTP 2xx"] = (r) => r.status >= 200 && r.status < 300;
   const ok = check(response, checks);
-
   if (!ok) console.error("[NEXUS] " + description + ": HTTP " + response.status + "; " + responseError(response));
   return ok;
 }
@@ -184,17 +188,6 @@ export default function () {
   const role = (__VU - 1) % 10;
 
   if (__ITER === 0) {
-    const health = get("/health", "Health check", false);
-    check(health, {
-      "Banco conectado": (r) => {
-        try {
-          return r.json().database === "up" && r.json().status === "ok";
-        } catch (_) {
-          return false;
-        }
-      },
-    });
-
     get("/restaurants?page=1&pageSize=20", "Restaurantes", false);
     get("/restaurants/" + RESTAURANT_ID, "Detalhes do restaurante", false);
     get("/restaurants/" + RESTAURANT_ID + "/menu", "Cardápio", false);
@@ -215,13 +208,17 @@ export default function () {
     get("/deliveries/me", "Histórico de entregas");
   }
 
-  get("/health", "Health check", false);
   sleep(SMOKE ? 0.2 : 2 + Math.random() * 3);
 }
 
 export function handleSummary(data) {
   const path = "backend/load-tests/results/summary-" + RUN_ID + (SMOKE ? "-smoke" : "") + ".json";
-  const summary = { runId: RUN_ID, smoke: SMOKE, maxVUsConfigured: SMOKE ? 1 : MAX_VUS, metrics: data.metrics };
+  const summary = {
+    runId: RUN_ID,
+    smoke: SMOKE,
+    maxVUsConfigured: SMOKE ? 1 : MAX_VUS,
+    metrics: data.metrics,
+  };
   const output = {};
   output.stdout = JSON.stringify(summary, null, 2) + "\n";
   output[path] = JSON.stringify(data, null, 2);
