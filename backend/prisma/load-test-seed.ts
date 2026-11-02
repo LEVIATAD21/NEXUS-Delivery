@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { createHmac } from 'node:crypto';
+import { chmod, writeFile } from 'node:fs/promises';
 
 const prisma = new PrismaClient();
 const EMAIL_PREFIX = 'load-user-';
@@ -26,6 +28,30 @@ function emailFor(index: number): string {
   return EMAIL_PREFIX + String(index).padStart(5, '0') + EMAIL_DOMAIN;
 }
 
+function signLoadTestToken(
+  customer: { id: string; nome: string; email: string },
+  secret: string,
+  issuedAt: number,
+): string {
+  const encode = (value: unknown): string =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const payload = encode({
+    sub: customer.id,
+    subjectType: 'CUSTOMER',
+    role: 'CUSTOMER',
+    name: customer.nome,
+    email: customer.email,
+    iat: issuedAt,
+    exp: issuedAt + 3_600,
+  });
+  const unsigned = header + '.' + payload;
+  const signature = createHmac('sha256', secret)
+    .update(unsigned)
+    .digest('base64url');
+  return unsigned + '.' + signature;
+}
+
 async function main(): Promise<void> {
   const count = resolveCount();
   const passwordHash = await bcrypt.hash(resolvePassword(), 12);
@@ -46,7 +72,7 @@ async function main(): Promise<void> {
 
   const customers = await prisma.customer.findMany({
     where: { email: { startsWith: EMAIL_PREFIX } },
-    select: { id: true },
+    select: { id: true, nome: true, email: true },
     orderBy: { email: 'asc' },
     take: count,
   });
@@ -56,6 +82,18 @@ async function main(): Promise<void> {
       'Seed incompleto: esperados ' + count + ' clientes, encontrados ' + customers.length + '.',
     );
   }
+
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET de teste ausente ou menor que 32 caracteres.');
+  }
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const tokens = customers.map((customer) =>
+    signLoadTestToken(customer, jwtSecret, issuedAt),
+  );
+  const tokenFile = '/tmp/nexus-load-test-auth-tokens.json';
+  await writeFile(tokenFile, JSON.stringify(tokens), { mode: 0o600 });
+  await chmod(tokenFile, 0o600);
 
   const customerIds = customers.map((customer) => customer.id);
   const existing = await prisma.address.findMany({
@@ -99,6 +137,8 @@ async function main(): Promise<void> {
     addresses: addressCount,
     uniqueEmails: true,
     passwordHashSharedForTestOnly: true,
+    preissuedAuthTokens: tokens.length,
+    tokenFile: '/tmp/nexus-load-test-auth-tokens.json',
   }));
 }
 

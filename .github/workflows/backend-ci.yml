@@ -112,6 +112,14 @@ jobs:
             exit 1
           fi
 
+      - name: Export ephemeral authenticated-session tokens
+        run: |
+          BACKEND_ID="$(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q backend)"
+          test -n "$BACKEND_ID"
+          docker cp "$BACKEND_ID":/tmp/nexus-load-test-auth-tokens.json /tmp/nexus-load-test-auth-tokens.json
+          chmod 600 /tmp/nexus-load-test-auth-tokens.json
+          test -s /tmp/nexus-load-test-auth-tokens.json
+
       - name: Start isolated resource sampler
         run: |
           mkdir -p backend/load-tests/results
@@ -167,7 +175,7 @@ jobs:
             -e MAX_VUS=25 \
             backend/load-tests/stress.js
 
-      - name: Run single-host diagnostic progression up to 1000 VUs
+      - name: Run single-host authenticated-session diagnostic up to 1000 VUs
         if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-diagnostic]') && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
         run: |
           k6 run \
@@ -175,6 +183,8 @@ jobs:
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e LOAD_TEST_DIAGNOSTIC=1 \
+            -e LOAD_TEST_PREISSUED_TOKENS=1 \
+            -e AUTH_TOKENS_FILE=/tmp/nexus-load-test-auth-tokens.json \
             -e LOAD_TEST_USER_COUNT=10000 \
             -e LOAD_TEST_USER_OFFSET=0 \
             -e MAX_VUS=1000 \

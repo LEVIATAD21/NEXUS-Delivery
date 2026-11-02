@@ -31,6 +31,17 @@ const createOrderDuration = new Trend("create_order_duration", true);
 const idempotencyReplayDuration = new Trend("idempotency_replay_duration", true);
 const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
+const USE_PREISSUED_TOKENS = __ENV.LOAD_TEST_PREISSUED_TOKENS === "1";
+const AUTH_TOKENS_FILE = __ENV.AUTH_TOKENS_FILE || "";
+const PREISSUED_TOKENS = USE_PREISSUED_TOKENS
+  ? JSON.parse(open(AUTH_TOKENS_FILE))
+  : [];
+if (USE_PREISSUED_TOKENS && (!AUTH_TOKENS_FILE || !Array.isArray(PREISSUED_TOKENS))) {
+  throw new Error("LOAD_TEST_PREISSUED_TOKENS exige AUTH_TOKENS_FILE com uma lista JSON de JWTs.");
+}
+if (USE_PREISSUED_TOKENS && PREISSUED_TOKENS.length < CUSTOMER_USER_COUNT) {
+  throw new Error("Arquivo de JWTs contém menos tokens que LOAD_TEST_USER_COUNT.");
+}
 const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
 const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
 const READ_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<10000" : "p(95)<1000";
@@ -242,6 +253,15 @@ function get(path, description, authenticated = true, bearerToken = null) {
 }
 
 function authenticate() {
+  if (USE_PREISSUED_TOKENS) {
+    const tokenIndex = CUSTOMER_USER_OFFSET + __VU - 1;
+    const preissued = PREISSUED_TOKENS[tokenIndex];
+    if (typeof preissued !== "string" || !preissued.length) {
+      throw new Error("JWT pré-emitido não encontrado para VU " + __VU + ".");
+    }
+    return preissued;
+  }
+
   const email = customerEmailForVu(__VU);
   token = login("/auth/login", {
     email,
@@ -316,7 +336,7 @@ function createOrderOnce(addressResponse) {
 }
 export default function (setupData) {
   if (!token) {
-    token = __VU === 1 && setupData && setupData.loadCustomerToken
+    token = !USE_PREISSUED_TOKENS && __VU === 1 && setupData && setupData.loadCustomerToken
       ? setupData.loadCustomerToken
       : authenticate();
   }
@@ -352,6 +372,8 @@ export function handleSummary(data) {
   };
   const output = {};
   output.stdout = JSON.stringify(summary, null, 2) + "\n";
-  output[path] = JSON.stringify(data, null, 2);
+  const safeData = { ...data };
+  delete safeData.setup_data;
+  output[path] = JSON.stringify(safeData, null, 2);
   return output;
 }
