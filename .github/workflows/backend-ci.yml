@@ -85,6 +85,9 @@ jobs:
   loadtest-smoke:
     needs: quality
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - name: Checkout
         uses: actions/checkout@v4
