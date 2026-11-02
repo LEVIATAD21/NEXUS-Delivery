@@ -114,21 +114,7 @@ jobs:
         run: |
           mkdir -p backend/load-tests/results
           rm -f /tmp/nexus-k6-ci-stop-monitor
-          nohup bash -c '
-            samples=0
-            while [ ! -f /tmp/nexus-k6-ci-stop-monitor ]; do
-              printf "timestamp=%s\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-              ids="$(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q)"
-              if [ -n "$ids" ]; then
-                docker stats --no-stream --format "name={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}" $ids || true
-              fi
-              samples=$((samples + 1))
-              if [ "$((samples % 3))" -eq 0 ]; then
-                docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml exec -T postgres psql -U nexus -d nexus -At -c "SELECT 'connections=' || count(*) || ',active=' || count(*) FILTER (WHERE state='active') || ',idle=' || count(*) FILTER (WHERE state='idle') || ',waiting_locks=' || (SELECT count(*) FROM pg_locks WHERE NOT granted) FROM pg_stat_activity WHERE datname=current_database();" 2>&1 || true
-              fi
-              sleep 5
-            done
-          ' > backend/load-tests/results/resource-samples.txt 2>&1 < /dev/null &
+          nohup bash backend/load-tests/monitor-resources.sh > backend/load-tests/results/resource-samples.txt 2>&1 < /dev/null &
           echo $! > backend/load-tests/results/resource-monitor.pid
 
       - name: Install k6
