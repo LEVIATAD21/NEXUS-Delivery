@@ -7,3 +7,7 @@ web-build/
 !.env.example
 *.log
 .DS_Store
+
+# Resultados gerados localmente pelo k6 (não versionar logs nem métricas locais)
+backend/load-tests/results/*.json
+backend/load-tests/results/*.log

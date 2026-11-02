@@ -134,6 +134,15 @@ jobs:
         if: failure()
         run: docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml logs --tail=200
 
+      - name: Upload k6 smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-k6-smoke-report
+          path: backend/load-tests/results/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Remove isolated test environment
         if: always()
         run: docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml down --volumes --remove-orphans
