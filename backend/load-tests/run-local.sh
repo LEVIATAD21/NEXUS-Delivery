@@ -11,6 +11,7 @@ RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 PROJECT="nexus-k6-$RUN_ID"
 PORT="$(printenv NEXUS_LOADTEST_PORT || printf '13001')"
 MAX_VUS="$(printenv MAX_VUS || printf '1000')"
+LOAD_TEST_USER_OFFSET="$(printenv LOAD_TEST_USER_OFFSET || printf '0')"
 BASE_URL="http://127.0.0.1:$PORT/api/v1"
 MIN_AVAILABLE_KB="$(printenv MIN_AVAILABLE_KB || printf '1258291')"
 SEED_PASSWORD="NexusLoadTest2026!Local"
@@ -42,6 +43,11 @@ mkdir -p "$RESULTS_DIR"
 
 if ! [[ "$MAX_VUS" =~ ^[1-9][0-9]*$ ]] || (( MAX_VUS > 10000 )); then
   echo "ERRO: MAX_VUS deve ser um inteiro entre 1 e 10000."
+  exit 2
+fi
+
+if ! [[ "$LOAD_TEST_USER_OFFSET" =~ ^[0-9]+$ ]] || (( LOAD_TEST_USER_OFFSET + MAX_VUS > 10000 )); then
+  echo "ERRO: LOAD_TEST_USER_OFFSET + MAX_VUS deve ser no máximo 10000."
   exit 2
 fi
 
@@ -119,7 +125,7 @@ fi
 echo "[3/5] Executando preflight e smoke test..."
 SMOKE_LOG="$RESULTS_DIR/smoke-$RUN_ID.log"
 
-if ! k6 run -e SMOKE=1 -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 "$STRESS_SCRIPT" 2>&1 | tee "$SMOKE_LOG"; then
+if ! k6 run -e SMOKE=1 -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET="$LOAD_TEST_USER_OFFSET" "$STRESS_SCRIPT" 2>&1 | tee "$SMOKE_LOG"; then
   echo "SMOKE TEST FALHOU. A rampa de carga NÃO será iniciada."
   echo "Log: $SMOKE_LOG"
   "${COMPOSE[@]}" -p "$PROJECT" -f "$COMPOSE_FILE" logs --tail 100
@@ -130,7 +136,7 @@ echo "[4/5] Smoke test aprovado. Iniciando rampa progressiva até $MAX_VUS VUs."
 STRESS_LOG="$RESULTS_DIR/stress-$RUN_ID.log"
 SUMMARY="$RESULTS_DIR/summary-$RUN_ID.json"
 
-k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 -e MAX_VUS="$MAX_VUS" "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
+k6 run -e RUN_ID="$RUN_ID" -e BASE_URL="$BASE_URL" -e SEED_PASSWORD="$SEED_PASSWORD" -e LOAD_TEST_USER_COUNT=10000 -e LOAD_TEST_USER_OFFSET="$LOAD_TEST_USER_OFFSET" -e MAX_VUS="$MAX_VUS" "$STRESS_SCRIPT" >"$STRESS_LOG" 2>&1 &
 K6_PID=$!
 tail -n 15 -F "$STRESS_LOG" &
 TAIL_PID=$!

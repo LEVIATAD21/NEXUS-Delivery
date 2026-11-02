@@ -129,6 +129,7 @@ jobs:
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e LOAD_TEST_USER_COUNT=10000 \
+            -e LOAD_TEST_USER_OFFSET=0 \
             backend/load-tests/stress.js
 
       - name: Run 100-VU baseline load test
@@ -138,6 +139,7 @@ jobs:
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e LOAD_TEST_USER_COUNT=10000 \
+            -e LOAD_TEST_USER_OFFSET=0 \
             -e MAX_VUS=100 \
             backend/load-tests/stress.js
 

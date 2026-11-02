@@ -2,17 +2,29 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
+const target = new URL(BASE);
+const isLocalTarget = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(target.hostname);
+if (!isLocalTarget && __ENV.ALLOW_REMOTE_TARGET !== "STAGING_ONLY") {
+  throw new Error("Alvo remoto bloqueado. Use somente staging e defina ALLOW_REMOTE_TARGET=STAGING_ONLY explicitamente.");
+}
 const PASSWORD = __ENV.SEED_PASSWORD || "NexusLoadTest2026!Local";
 const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 const CUSTOMER_USER_COUNT = Number(__ENV.LOAD_TEST_USER_COUNT || "10000");
+const CUSTOMER_USER_OFFSET = Number(__ENV.LOAD_TEST_USER_OFFSET || "0");
 if (!Number.isInteger(CUSTOMER_USER_COUNT) || CUSTOMER_USER_COUNT < 1 || CUSTOMER_USER_COUNT > 10000) {
   throw new Error("LOAD_TEST_USER_COUNT deve ser um inteiro entre 1 e 10000.");
 }
+if (!Number.isInteger(CUSTOMER_USER_OFFSET) || CUSTOMER_USER_OFFSET < 0 || CUSTOMER_USER_OFFSET >= CUSTOMER_USER_COUNT) {
+  throw new Error("LOAD_TEST_USER_OFFSET deve estar entre 0 e LOAD_TEST_USER_COUNT - 1.");
+}
 
 function customerEmailForVu(vu) {
-  const index = ((Math.max(1, vu) - 1) % CUSTOMER_USER_COUNT) + 1;
+  const index = CUSTOMER_USER_OFFSET + Math.max(1, vu);
+  if (index > CUSTOMER_USER_COUNT) {
+    throw new Error("Não há conta exclusiva para VU " + vu + " neste segmento.");
+  }
   return "load-user-" + String(index).padStart(5, "0") + "@example.test";
 }
 
