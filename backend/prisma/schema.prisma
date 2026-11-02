@@ -274,7 +274,7 @@ model Address {
   principal   Boolean  @default(false)
   criadoEm    DateTime @default(now())
 
-  @@index([clienteId])
+  @@index([clienteId, principal, criadoEm])
   @@map("endereco")
 }
 
@@ -330,7 +330,9 @@ model Order {
   transacoes FinancialTransaction[]
 
   @@index([restauranteId, status])
+  @@index([restauranteId, criadoEm])
   @@index([clienteId, criadoEm])
+  @@index([status, expiraEm])
   @@index([criadoEm])
   @@map("pedido")
 }
@@ -373,7 +375,8 @@ model Delivery {
   criadoEm              DateTime       @default(now())
   atualizadoEm          DateTime       @updatedAt
 
-  @@index([entregadorId, status])
+  @@index([entregadorId, status, dataOferta])
+  @@index([entregadorId, criadoEm])
   @@index([restauranteId, status])
   @@map("entrega")
 }
