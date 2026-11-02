@@ -26,8 +26,6 @@ services:
       PAYMENT_PROVIDER: MOCK
       MOCK_WEBHOOK_TOKEN: nexus-loadtest-mock-token
       SEED_PASSWORD: NexusLoadTest2026!Local
-      RATE_LIMIT_WINDOW_MS: "60000"
-      RATE_LIMIT_MAX: "1000000"
     ports:
       - "127.0.0.1:${NEXUS_LOADTEST_PORT:-13001}:3000"
     command: >

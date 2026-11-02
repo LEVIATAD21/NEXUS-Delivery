@@ -7,6 +7,13 @@ const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const SMOKE = __ENV.SMOKE === "1";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 
+function clientIp() {
+  if (__VU <= 0) return "198.51.100.10";
+  const id = __VU - 1;
+  return "10." + Math.floor(id / 65536) % 256 + "." +
+    Math.floor(id / 256) % 256 + "." + (id % 256);
+}
+
 const requestedMaxVUs = Number(__ENV.MAX_VUS || "1000");
 if (!Number.isInteger(requestedMaxVUs) || requestedMaxVUs < 1 || requestedMaxVUs > 10000) {
   throw new Error("MAX_VUS deve ser um inteiro entre 1 e 10000.");
@@ -75,7 +82,7 @@ function responseError(response) {
 
 function login(path, payload, label) {
   const response = http.post(BASE + path, JSON.stringify(payload), {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": clientIp() },
     tags: { endpoint: path, operation: "login" },
     timeout: "10s",
   });
@@ -100,6 +107,7 @@ function login(path, payload, label) {
 export function setup() {
   const health = http.get(BASE + "/health", {
     timeout: "10s",
+    headers: { "X-Forwarded-For": clientIp() },
     tags: { endpoint: "/health", phase: "preflight" },
   });
 
@@ -150,7 +158,9 @@ function verify(response, description) {
 }
 
 function get(path, description, authenticated = true) {
-  const headers = authenticated ? { Authorization: "Bearer " + token } : {};
+  const headers = authenticated
+    ? { Authorization: "Bearer " + token, "X-Forwarded-For": clientIp() }
+    : { "X-Forwarded-For": clientIp() };
   const response = http.get(BASE + path, {
     headers,
     tags: { endpoint: path },

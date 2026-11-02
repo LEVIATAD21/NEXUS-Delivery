@@ -63,3 +63,12 @@ Para um ensaio representativo de 10.000 VUs:
 - mantenha o smoke test de autenticação aprovado antes de cada rampa.
 
 A rampa de 10.000 VUs é um cenário de teste, não uma garantia de capacidade. A capacidade real depende do hardware, número de réplicas, PostgreSQL, pool de conexões, rede, cache e perfil de requisições.
+
+## Limitação de requisições no teste
+
+O k6 envia um endereço de origem sintético por VU no header `X-Forwarded-For`.
+Isso é válido apenas no Compose isolado, publicado em loopback, cujo Express está
+configurado para confiar em um salto de proxy. O teste mantém o limite padrão do
+backend (120 requisições por minuto por IP/rota); não desliga a proteção para
+fabricar um resultado melhor. Não copie os endereços sintéticos nem a configuração
+de proxy para uma API pública.
