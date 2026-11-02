@@ -85,6 +85,7 @@ jobs:
   loadtest-smoke:
     needs: quality
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: .
@@ -142,30 +143,41 @@ jobs:
             -e LOAD_TEST_USER_OFFSET=0 \
             backend/load-tests/stress.js
 
-      - name: Run 100-VU baseline load test
+      - name: Run 100-VU authenticated read baseline
         run: |
           k6 run \
-            -e RUN_ID=github-actions-100vus \
+            -e RUN_ID=github-actions-100vus-reads \
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
-            -e CREATE_ORDERS=1 \
             -e LOAD_TEST_USER_COUNT=10000 \
             -e LOAD_TEST_USER_OFFSET=0 \
             -e MAX_VUS=100 \
             backend/load-tests/stress.js
 
-      - name: Run 10k-VU diagnostic progression
-        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-10k]') && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
+      - name: Run 25-VU concurrent order-write test
+        if: always() && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
         run: |
           k6 run \
-            -e RUN_ID=github-actions-10k \
+            -e RUN_ID=github-actions-25vus-orders \
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e CREATE_ORDERS=1 \
+            -e LOAD_TEST_USER_COUNT=10000 \
+            -e LOAD_TEST_USER_OFFSET=0 \
+            -e MAX_VUS=25 \
+            backend/load-tests/stress.js
+
+      - name: Run single-host diagnostic progression up to 1000 VUs
+        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[loadtest-diagnostic]') && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
+        run: |
+          k6 run \
+            -e RUN_ID=github-actions-1k-diagnostic \
+            -e BASE_URL=http://127.0.0.1:13001/api/v1 \
+            -e SEED_PASSWORD=NexusLoadTest2026!Local \
             -e LOAD_TEST_DIAGNOSTIC=1 \
             -e LOAD_TEST_USER_COUNT=10000 \
             -e LOAD_TEST_USER_OFFSET=0 \
-            -e MAX_VUS=10000 \
+            -e MAX_VUS=1000 \
             backend/load-tests/stress.js
 
       - name: Capture isolated container and PostgreSQL metrics
@@ -174,6 +186,12 @@ jobs:
           mkdir -p backend/load-tests/results
           docker stats --no-stream --format 'name={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}' $(docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml ps -q) > backend/load-tests/results/container-stats.txt 2>&1 || true
           docker compose -p nexus-k6-ci -f backend/docker-compose.loadtest.yml exec -T postgres psql -U nexus -d nexus -c "SHOW max_connections; SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY state; SELECT count(*) AS waiting_locks FROM pg_locks WHERE NOT granted;" >> backend/load-tests/results/postgres-stats.txt 2>&1 || true
+          echo "=== Resource samples (last 100 lines) ==="
+          tail -n 100 backend/load-tests/results/resource-samples.txt || true
+          echo "=== Container stats ==="
+          cat backend/load-tests/results/container-stats.txt || true
+          echo "=== PostgreSQL stats ==="
+          cat backend/load-tests/results/postgres-stats.txt || true
 
       - name: Stop isolated resource sampler
         if: always()

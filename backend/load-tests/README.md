@@ -49,7 +49,7 @@ Execute com `bash`, não use `source`. O script roda em um processo filho e não
 
 ## Teste de 10.000 usuários virtuais
 
-O script aceita até 10.000 VUs. Execute em um gerador de carga dimensionado:
+O script aceita até 10.000 VUs. O job padrão do GitHub Actions limita o diagnóstico de um único host a 1.000 VUs; esse número é apenas um ensaio local da aplicação, banco e gerador compartilhando recursos. O teste representativo de 10.000 VUs exige staging externo e geradores distribuídos, conforme a seção abaixo. Execute 10.000 VUs somente em infraestrutura dimensionada:
 
     MAX_VUS=10000 bash backend/load-tests/run-local.sh
 
@@ -86,6 +86,8 @@ autentica os perfis de restaurante e entregador, mas não representa 10.000
 restaurantes ou 10.000 entregadores.
 
 ## Execução distribuída em quatro geradores k6
+
+O repositório não contém endpoint ou credenciais de staging. Não há execução distribuída automática habilitada enquanto essa infraestrutura não for configurada e validada.
 
 Para um ensaio de 10.000 VUs com quatro geradores independentes, cada máquina executa
 2.500 VUs contra o mesmo ambiente de staging isolado. Cada processo mantém uma faixa

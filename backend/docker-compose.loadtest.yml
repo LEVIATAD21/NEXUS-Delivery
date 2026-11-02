@@ -21,7 +21,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
-      DATABASE_URL: postgresql://nexus:nexus@postgres:5432/nexus?schema=public
+      DATABASE_URL: postgresql://nexus:nexus@postgres:5432/nexus?schema=public&connection_limit=30&pool_timeout=20
       JWT_SECRET: nexus-loadtest-jwt-secret-2026-local-only
       PAYMENT_PROVIDER: MOCK
       MOCK_WEBHOOK_TOKEN: nexus-loadtest-mock-token

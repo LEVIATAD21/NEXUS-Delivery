@@ -39,3 +39,14 @@ A execução usou o limitador padrão, mas ainda reutilizava um conjunto pequeno
 - Repetição do ensaio pelo menos três vezes em infraestrutura de staging dimensionada.
 
 Até esses critérios serem medidos, 10.000 é uma meta de capacidade e não uma capacidade certificada.
+
+
+## Resultado da última regressão de carga (2 nov 2026)
+
+A validação de baseline de 100 VUs mais recente não atingiu os thresholds configurados:
+- O P95 de login medido ficou em aproximadamente 5,13 s, acima do limite de 5 s.
+- No ensaio diagnóstico seguinte, o P95 de login ficou em aproximadamente 7,15 s; o P95 de leitura ficou em aproximadamente 1,04 s e o P95 de criação de pedido em aproximadamente 4,12 s.
+- A progressão diagnóstica foi interrompida aos 100 VUs por violação dos thresholds de leitura e criação de pedido; não chegou a 1.000 nem 10.000 VUs.
+- O banco isolado criou as 10.000 contas e endereços, e o smoke test autenticado passou. Isso comprova preparação de dados e funcionamento básico, não capacidade simultânea.
+
+A próxima bateria separa leituras autenticadas de criação concorrente de pedidos, aumenta o pool do Prisma apenas no ambiente efêmero de teste (30 conexões, abaixo do limite padrão de 100 do PostgreSQL), relaxa thresholds somente no modo diagnóstico e coleta amostras de CPU/memória/conexões. O baseline funcional mantém os limites estritos. O diagnóstico de um único host termina em no máximo 1.000 VUs; 10.000 VUs continuam dependendo de staging e geradores distribuídos independentes.
