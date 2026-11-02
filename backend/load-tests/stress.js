@@ -3,11 +3,21 @@ import { check, sleep } from "k6";
 
 const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
 // k6 runtime não implementa a classe global URL; valide a origem sem depender dela.
-const baseMatch = BASE.match(/^https?:\\/\\/(\\[[0-9a-f:]+\\]|[^/:?#]+)(?::\\d+)?(?:[/?#]|$)/i);
-if (!baseMatch) {
+const schemeEnd = BASE.indexOf("://");
+const scheme = schemeEnd > 0 ? BASE.slice(0, schemeEnd).toLowerCase() : "";
+if (scheme !== "http" && scheme !== "https") {
   throw new Error("BASE_URL inválida. Informe uma URL HTTP(S) completa.");
 }
-const hostname = baseMatch[1].replace(/^\\[|\\]$/g, "").toLowerCase();
+const authority = BASE.slice(schemeEnd + 3).split(/[/?#]/, 1)[0];
+if (!authority || authority.includes("@")) {
+  throw new Error("BASE_URL inválida. Credenciais embutidas na URL não são permitidas.");
+}
+const hostname = (authority.startsWith("[")
+  ? authority.slice(1, authority.indexOf("]"))
+  : authority.split(":")[0]).toLowerCase();
+if (!hostname) {
+  throw new Error("BASE_URL inválida. Host ausente.");
+}
 const isLocalTarget = ["localhost", "127.0.0.1", "::1"].includes(hostname);
 if (!isLocalTarget && __ENV.ALLOW_REMOTE_TARGET !== "STAGING_ONLY") {
   throw new Error("Alvo remoto bloqueado. Use somente staging e defina ALLOW_REMOTE_TARGET=STAGING_ONLY explicitamente.");
