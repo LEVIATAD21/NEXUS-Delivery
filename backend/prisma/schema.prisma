@@ -276,7 +276,7 @@ model Address {
   criadoEm    DateTime @default(now())
 
   // Matches API ordering: principal DESC, createdAt ASC.
-  @@index([clienteId, principal(sort: Desc), criadoEm(sort: Asc)])
+  @@index([clienteId, principal(sort: Desc), criadoEm(sort: Asc)], map: "endereco_clienteId_principal_criadoEm_mixed_order_idx")
   @@map("endereco")
 }
 

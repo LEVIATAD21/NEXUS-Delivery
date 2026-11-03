@@ -29,6 +29,7 @@ const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const loginDuration = new Trend("login_duration", true);
 const readDuration = new Trend("read_duration", true);
 const createOrderDuration = new Trend("create_order_duration", true);
+const endpointDuration = new Trend("endpoint_duration", true);
 const idempotencyReplayDuration = new Trend("idempotency_replay_duration", true);
 const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
@@ -283,6 +284,7 @@ function get(path, description, authenticated = true, bearerToken = null) {
     timeout: "10s",
   });
   readDuration.add(response.timings.duration);
+  endpointDuration.add(response.timings.duration, { endpoint: path });
   verify(response, description);
   return response;
 }
