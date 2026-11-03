@@ -70,14 +70,17 @@ export class IdempotencyInterceptor implements NestInterceptor {
         }
 
         return next.handle().pipe(
-          mergeMap((body) =>
-            from(this.complete(scope, key, response.statusCode, body)).pipe(
-              mergeMap(() => from([body])),
-            ),
-          ),
+          // Release only when the business handler fails. If the business
+          // side effect succeeded but persisting the replay response fails,
+          // keep the key PENDING so a retry cannot create a duplicate.
           catchError((error: unknown) =>
             from(this.release(scope, key)).pipe(
               mergeMap(() => throwError(() => error)),
+            ),
+          ),
+          mergeMap((body) =>
+            from(this.complete(scope, key, response.statusCode, body)).pipe(
+              mergeMap(() => from([body])),
             ),
           ),
         );
