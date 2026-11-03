@@ -142,9 +142,7 @@ describe('AuthService customer registration uniqueness', () => {
       telefone: '21999999999',
       cpf: '12345678901',
     } as never)).rejects.toMatchObject({
-      response: expect.objectContaining({
-        code: 'AUTH_EMAIL_IN_USE',
-      }),
+      code: 'AUTH_EMAIL_IN_USE',
       status: 409,
     });
     expect(prisma.customer.create).toHaveBeenCalledTimes(1);
@@ -180,9 +178,7 @@ describe('AuthService customer registration uniqueness', () => {
       telefone: '21999999999',
       cpf: '12345678901',
     } as never)).rejects.toMatchObject({
-      response: expect.objectContaining({
-        code: 'AUTH_CPF_IN_USE',
-      }),
+      code: 'AUTH_CPF_IN_USE',
       status: 409,
     });
   });
