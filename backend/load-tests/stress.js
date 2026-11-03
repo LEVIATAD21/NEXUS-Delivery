@@ -29,8 +29,15 @@ const RESTAURANT_ID = "11111111-1111-4111-8111-111111111111";
 const loginDuration = new Trend("login_duration", true);
 const readDuration = new Trend("read_duration", true);
 const createOrderDuration = new Trend("create_order_duration", true);
-const endpointDuration = new Trend("endpoint_duration", true);
 const idempotencyReplayDuration = new Trend("idempotency_replay_duration", true);
+const routeReadDurations = {
+  restaurantsList: new Trend("route_restaurants_list_duration", true),
+  restaurantDetail: new Trend("route_restaurant_detail_duration", true),
+  restaurantMenu: new Trend("route_restaurant_menu_duration", true),
+  customerProfile: new Trend("route_customer_profile_duration", true),
+  customerAddresses: new Trend("route_customer_addresses_duration", true),
+  customerOrders: new Trend("route_customer_orders_duration", true),
+};
 const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
 const USE_PREISSUED_TOKENS = __ENV.LOAD_TEST_PREISSUED_TOKENS === "1";
@@ -273,6 +280,22 @@ function verify(response, description) {
   return ok;
 }
 
+function addRouteReadDuration(path, duration) {
+  if (path === "/restaurants?page=1&pageSize=20") {
+    routeReadDurations.restaurantsList.add(duration);
+  } else if (path === "/restaurants/" + RESTAURANT_ID) {
+    routeReadDurations.restaurantDetail.add(duration);
+  } else if (path === "/restaurants/" + RESTAURANT_ID + "/menu") {
+    routeReadDurations.restaurantMenu.add(duration);
+  } else if (path === "/customers/me") {
+    routeReadDurations.customerProfile.add(duration);
+  } else if (path === "/customers/me/addresses") {
+    routeReadDurations.customerAddresses.add(duration);
+  } else if (path === "/orders" || path.startsWith("/orders?")) {
+    routeReadDurations.customerOrders.add(duration);
+  }
+}
+
 function get(path, description, authenticated = true, bearerToken = null) {
   const effectiveToken = bearerToken || token;
   const headers = authenticated
@@ -284,7 +307,7 @@ function get(path, description, authenticated = true, bearerToken = null) {
     timeout: "10s",
   });
   readDuration.add(response.timings.duration);
-  endpointDuration.add(response.timings.duration, { endpoint: path });
+  addRouteReadDuration(path, response.timings.duration);
   verify(response, description);
   return response;
 }

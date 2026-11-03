@@ -44,11 +44,15 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 - PostgreSQL: CPU média amostrada **15,03%**, pico **26,04%**; memória máxima observada ~106 MiB.
 - A amostragem mostra pressão maior no processo da API do que no banco, mas não identifica sozinha o custo interno exato (JWT, serialização, guards, Prisma ou event loop).
 
-### Correções desta revisão
+### Correções e observabilidade desta revisão
 
 - Índices compostos novos para listagem pública de restaurantes, ordenação de endereços de clientes e leitura de cardápio ativo.
 - Threshold de diagnóstico ajustado para menos de 2% de falhas, checks acima de 98% e P95 de leitura abaixo de 2 segundos. O SLO de produção permanece abaixo de 1% de falhas e P95 de leitura abaixo de 1 segundo.
-- A próxima execução marcada `[loadtest-diagnostic]` validará os novos índices e thresholds; nenhuma melhoria de capacidade será declarada antes da medição.
+- O k6 agora reporta percentis P95 independentes para listagem pública, detalhe do restaurante, cardápio, perfil do cliente, endereços e pedidos, permitindo separar o gargalo por rota.
+- Resultado do run 41559173787: 1.000 VUs, 38.039 iterações, 117.121 requisições, P95 de leitura 245,39 ms, 0% de falhas HTTP e checks 100%. CPU média do backend 85,88%, pico 150,68%; PostgreSQL média 11,66%, pico 22,88%. Ensaio single-host, não equivalente a 1.000 clientes humanos reais em ambiente distribuído.
+- Resultado do run 41559310024: 1.000 VUs, 25.567 iterações, 81.979 requisições, P95 de leitura 521,37 ms, 2,026% de falhas HTTP e checks 97,974%. Foram 1.661 timeouts distribuídos entre seis rotas. O limite diagnóstico de 2% foi ultrapassado por 0,026 ponto percentual; a execução foi reprovada.
+- As duas execuções ocorreram em paralelo e apresentaram variação elevada de CPU no backend; não demonstram estabilidade repetível. O SLO de produção permanece abaixo de 1% de falhas.
+- Uma nova execução marcada `[loadtest-diagnostic]` irá validar as métricas P95 por rota e a estabilidade da carga. Não declarar capacidade certificada antes de execuções repetidas com erros abaixo de 1%.
 
 ### Histórico de falha do baseline misto — 100 VUs
 

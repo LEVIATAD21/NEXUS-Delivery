@@ -84,7 +84,10 @@ e são removidos no cleanup.
 
 O cenário principal representa clientes autenticados. O smoke test também
 autentica os perfis de restaurante e entregador, mas não representa 10.000
-restaurantes ou 10.000 entregadores.
+restaurantes ou 10.000 entregadores. O resumo k6 apresenta P95 por rota nas séries
+`route_restaurants_list_duration`, `route_restaurant_detail_duration`,
+`route_restaurant_menu_duration`, `route_customer_profile_duration`,
+`route_customer_addresses_duration` e `route_customer_orders_duration`.
 
 O CI gera 10.000 JWTs de teste distintos no container temporário e carrega esse arquivo com `SharedArray` do k6, compartilhando os dados somente de leitura entre VUs em vez de duplicar a lista por runtime. Isso reduz a memória do gerador. O arquivo
 é usado no baseline de 100 VUs (`LOAD_TEST_PREISSUED_TOKENS=1`). Esse cenário mede sessões
