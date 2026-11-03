@@ -25,11 +25,11 @@ Documentos relacionados:
 
 ## 1. Estado verificado do repositório
 
-**Snapshot documental:** 2 de novembro de 2026.  
+**Snapshot documental:** 3 de novembro de 2026.  
 **Branch:** main.  
-**Commit de código atual:** c7fc6145a969e627779308bbe90ca5ef7b543784.  
+**Commit de código atual:** 19b9499a4a09accec4cda4e08f47ffbe3a1e8afa.  
 **Backend CI:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — sucesso (quality, docker e loadtest-smoke).  
-**Frontend checks:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso.  
+**Frontend checks:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso no snapshot anterior; PR #3 também passou no [run 41566847636](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41566847636). CI pós-merge: [frontend 41601244295](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41601244295) — aguardando; [backend 41601244388](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41601244388) — aguardando.  
 **Evidência recente:** o baseline de sessões autenticadas com 100 VUs passou no [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898); login+escrita e diagnóstico 1.000 VUs ainda aguardavam conclusão desse run no snapshot.
 
 ### 1.1. Evidências positivas
@@ -53,6 +53,9 @@ Documentos relacionados:
 - [x] Teste de escrita com 25 VUs passou: 540 iterações, 1.749 requisições, 15,921 req/s, criação de pedido P95 ~28,3 ms, zero falhas HTTP e 100% dos checks.
 - [x] Geração e exportação temporária de 10.000 JWTs de sessão distintos passou; os tokens não são persistidos nos relatórios k6.
 - [x] O pipeline coletou relatório k6, amostras de recursos e estatísticas do PostgreSQL e removeu o ambiente temporário ao final.
+- [x] Rotação de refresh token implementada com compare-and-set atômico (`updateMany` condicionado a token não revogado e não expirado); PR #3 integrado em `main` no commit `19b9499`.
+- [x] Teste unitário de concorrência comprova que, entre duas requisições simultâneas com o mesmo refresh token, somente uma consome o token e emite nova sessão.
+- [x] Backend CI do PR #3 aprovado: quality (lint, TypeScript, testes unitários e build), Docker e loadtest-smoke; [run 41566847606](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41566847606). Frontend checks aprovados em [41566847636](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41566847636). Os workflows de validação pós-merge estão em andamento.
 
 ### 1.2. Falhas e limites medidos — não aprovados
 
@@ -298,8 +301,9 @@ Valores iniciais propostos; precisam ser confirmados pelo responsável pelo prod
 ### 5.3. Sessões e tokens
 
 - [x] Hash de refresh token e mecanismo de refresh estão presentes no backend.
-- [ ] Tornar a rotação de refresh token atômica.
-- [ ] Impedir uso simultâneo de refresh token já consumido.
+- [x] Tornar a rotação de refresh token atômica por compare-and-set no banco; integrado em `main` no commit `19b9499`.
+- [x] Impedir uso simultâneo de refresh token já consumido; segunda requisição recebe `AUTH_REFRESH_INVALID`.
+- [x] Teste unitário concorrente: exatamente uma das duas requisições simultâneas é aceita; coberto pelo CI aprovado do PR #3.
 - [ ] Testar revogação.
 - [ ] Testar logout.
 - [ ] Testar expiração.
@@ -1009,6 +1013,7 @@ Só marcar a seção como aprovada depois de todas as evidências abaixo existir
 
 1. [ ] Corrigir o P95 de login observado no baseline de 100 VUs.
 2. [ ] Repetir 100 VUs até passar com os limites originais.
+3. [x] Corrigir rotação concorrente de refresh token e adicionar teste de replay; integrado em `main` (`19b9499`), PR #3 com CI aprovado.
 3. [ ] Concluir e ampliar os testes de escrita de pedidos.
 4. [ ] Diagnosticar a falha de 5,08% no ensaio de até 1.000 VUs.
 5. [ ] Implementar rate limiting distribuído.
