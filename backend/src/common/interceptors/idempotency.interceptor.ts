@@ -126,24 +126,48 @@ export class IdempotencyInterceptor implements NestInterceptor {
       };
     }
 
-    const age = Date.now() - existing.criadoEm.getTime();
-    if (age < PENDING_TTL_MS) {
-      throw new DomainError(
-        'IDEMPOTENCY_IN_PROGRESS',
-        'Requisição com a mesma Idempotency-Key ainda está em processamento',
-        409,
-      );
-    }
-
-    await this.prisma.idempotencyKey.update({
-      where: { id: existing.id },
+    const takeoverTime = new Date();
+    const takeover = await this.prisma.idempotencyKey.updateMany({
+      where: {
+        id: existing.id,
+        status: 'PENDING',
+        criadoEm: {
+          lte: new Date(takeoverTime.getTime() - PENDING_TTL_MS),
+        },
+      },
       data: {
         status: 'PENDING',
         hashRequisicao: requestHash,
-        criadoEm: new Date(),
+        criadoEm: takeoverTime,
       },
     });
-    return null;
+
+    // Only one worker may claim an expired lease. Every competing worker
+    // re-reads the row and receives the same in-progress/replay outcome.
+    if (takeover.count === 1) return null;
+
+    const latest = await this.prisma.idempotencyKey.findUniqueOrThrow({
+      where: { escopo_chave: { escopo: scope, chave: key } },
+    });
+    if (latest.hashRequisicao !== requestHash) {
+      throw new DomainError(
+        'IDEMPOTENCY_KEY_REUSED',
+        'Esta Idempotency-Key já foi usada com outro corpo de requisição',
+        409,
+      );
+    }
+    if (latest.status === 'COMPLETED') {
+      return {
+        respostaCode: latest.respostaCode,
+        respostaBody: latest.respostaBody,
+      };
+    }
+
+    throw new DomainError(
+      'IDEMPOTENCY_IN_PROGRESS',
+      'Requisição com a mesma Idempotency-Key ainda está em processamento',
+      409,
+    );
   }
 
   private async complete(

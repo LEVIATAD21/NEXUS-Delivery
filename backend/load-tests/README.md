@@ -22,6 +22,7 @@ Pré-requisitos:
 4. Publica a API apenas em `127.0.0.1:13001` (ou `NEXUS_LOADTEST_PORT`).
 5. Confirma health check e login dos perfis cliente, restaurante e entregador.
 6. Só depois do smoke test aprovado inicia a rampa progressiva do k6, até MAX_VUS (limite de 10.000 VUs).
+7. O smoke envia duas criações de pedido simultâneas com a mesma `Idempotency-Key`, aceita somente a resposta original ou `409 IDEMPOTENCY_IN_PROGRESS`, repete a chave sequencialmente e confirma que apenas um pedido foi persistido.
 7. Monitora a memória disponível e interrompe o k6 se cair abaixo de 1,2 GiB por padrão (ajustável com MIN_AVAILABLE_KB).
 8. Salva logs e resumo JSON em `backend/load-tests/results/`.
 9. Ao terminar, remove somente os containers, rede e volume temporários do projeto único criado para aquela execução.

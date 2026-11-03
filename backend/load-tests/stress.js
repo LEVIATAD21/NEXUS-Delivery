@@ -338,37 +338,124 @@ function createOrderOnce(addressResponse) {
     timeout: "15s",
   };
 
+  let orderId = "";
+
+  if (SMOKE) {
+    const body = JSON.stringify(payload);
+    const concurrent = http.batch([
+      { method: "POST", url: BASE + "/orders", body, params },
+      { method: "POST", url: BASE + "/orders", body, params },
+    ]);
+
+    const successfulIds = [];
+    let safeResponses = concurrent.length === 2;
+    let replayHeaderSeen = false;
+
+    concurrent.forEach((response, index) => {
+      createOrderDuration.add(response.timings.duration);
+      let allowed = false;
+
+      if (response.status >= 200 && response.status < 300) {
+        const id = orderIdFromResponse(response);
+        if (id) successfulIds.push(id);
+        else safeResponses = false;
+
+        const replayHeader =
+          response.headers["Idempotent-Replayed"] ||
+          response.headers["idempotent-replayed"];
+        if (replayHeader === "true") replayHeaderSeen = true;
+        allowed = Boolean(id);
+      } else if (
+        response.status === 409 &&
+        responseCodeFromResponse(response) === "IDEMPOTENCY_IN_PROGRESS"
+      ) {
+        allowed = true;
+      }
+
+      check(response, {
+        [index === 0
+          ? "Concurrent idempotency request A is safely handled"
+          : "Concurrent idempotency request B is safely handled"]: () => allowed,
+      });
+      if (!allowed) {
+        safeResponses = false;
+        console.error("[NEXUS] Concorrência idempotente: HTTP " + response.status + "; " + responseError(response));
+      }
+    });
+
+    const uniqueIds = [...new Set(successfulIds)];
+    const concurrencyOk =
+      safeResponses &&
+      successfulIds.length >= 1 &&
+      uniqueIds.length === 1 &&
+      (successfulIds.length === 1 || replayHeaderSeen);
+
+    check(concurrent[0], {
+      "Same Idempotency-Key creates at most one order under concurrency": () => concurrencyOk,
+    });
+    if (!concurrencyOk) {
+      throw new Error("[NEXUS] Requisições simultâneas com a mesma Idempotency-Key não convergiram para um único pedido.");
+    }
+    orderId = uniqueIds[0];
+
+    const replay = http.post(BASE + "/orders", body, params);
+    idempotencyReplayDuration.add(replay.timings.duration);
+    const replayId = orderIdFromResponse(replay);
+    const replayHeader =
+      replay.headers["Idempotent-Replayed"] ||
+      replay.headers["idempotent-replayed"];
+    const replayOk =
+      replay.status >= 200 &&
+      replay.status < 300 &&
+      replayId === orderId &&
+      replayHeader === "true";
+    check(replay, {
+      "Sequential Idempotency-Key replay returns the original order": () => replayOk,
+    });
+    if (!replayOk) {
+      throw new Error("[NEXUS] Replay sequencial não retornou o pedido original.");
+    }
+
+    const listed = get("/orders?page=1&pageSize=100", "Conferência de pedido idempotente");
+    let rows = [];
+    try {
+      const page = listed.json();
+      rows = Array.isArray(page.items) ? page.items : [];
+    } catch (_) {
+      rows = [];
+    }
+    const persistedOnce = rows.length === 1 && rows[0].id === orderId;
+    check(listed, {
+      "Only one order persisted for the concurrent idempotency key": () => persistedOnce,
+    });
+    if (!persistedOnce) {
+      throw new Error("[NEXUS] A chave idempotente não resultou em exatamente um pedido persistido.");
+    }
+    return;
+  }
+
   const created = http.post(BASE + "/orders", JSON.stringify(payload), params);
   createOrderDuration.add(created.timings.duration);
   verify(created, "Criar pedido");
-  let orderId = "";
-  try {
-    orderId = created.json().pedidoId || "";
-  } catch (_) {
-    orderId = "";
-  }
+  orderId = orderIdFromResponse(created);
   if (!orderId) {
     throw new Error("[NEXUS] Criação do pedido não retornou pedidoId; HTTP " + created.status + "; " + responseError(created));
   }
+}
 
-  if (SMOKE) {
-    const replay = http.post(BASE + "/orders", JSON.stringify(payload), params);
-    idempotencyReplayDuration.add(replay.timings.duration);
-    verify(replay, "Replay idempotente do pedido");
-    let replayId = "";
-    try {
-      replayId = replay.json().pedidoId || "";
-    } catch (_) {
-      replayId = "";
-    }
-    const replayHeader = replay.headers["Idempotent-Replayed"] || replay.headers["idempotent-replayed"];
-    const replayOk = replay.status === created.status && replayId === orderId && replayHeader === "true";
-    check(replay, {
-      "Idempotency-Key retorna o mesmo pedido sem duplicar": () => replayOk,
-    });
-    if (!replayOk) {
-      throw new Error("[NEXUS] Replay idempotente não retornou a resposta original do pedido.");
-    }
+function orderIdFromResponse(response) {
+  try {
+    return response.json().pedidoId || "";
+  } catch (_) {
+    return "";
+  }
+}
+
+function responseCodeFromResponse(response) {
+  try {
+    return response.json().code || "";
+  } catch (_) {
+    return "";
   }
 }
 export default function (setupData) {
