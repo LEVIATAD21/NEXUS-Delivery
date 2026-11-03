@@ -56,3 +56,56 @@ describe('AuthService explicit login type', () => {
     expect(prisma.courier.findUnique).not.toHaveBeenCalled();
   });
 });
+
+describe('AuthService refresh token rotation', () => {
+  it('allows only one concurrent request to consume a refresh token', async () => {
+    let consumeAttempts = 0;
+    const storedToken = {
+      id: 'refresh-row-1',
+      subjectType: 'CUSTOMER',
+      subjectId: 'customer-1',
+      tokenHash: 'hashed-refresh-token',
+      revogadoEm: null,
+      expiraEm: new Date(Date.now() + 60_000),
+    };
+    const prisma = {
+      refreshToken: {
+        findUnique: jest.fn().mockResolvedValue(storedToken),
+        updateMany: jest.fn().mockImplementation(async () => {
+          consumeAttempts += 1;
+          return { count: consumeAttempts === 1 ? 1 : 0 };
+        }),
+        create: jest.fn().mockResolvedValue({}),
+      },
+      customer: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'customer-1',
+          nome: 'Cliente de teste',
+          email: 'cliente@example.test',
+        }),
+      },
+    };
+    const jwt = { signAsync: jest.fn().mockResolvedValue('new-access-token') };
+    const config = {
+      adminEmail: 'admin@nexus.local',
+      adminPassword: '',
+      jwtExpiresIn: '1h',
+      refreshTokenTtlDays: 30,
+    } as AppConfig;
+    const service = new AuthService(
+      prisma as unknown as PrismaService,
+      jwt as unknown as JwtService,
+      config,
+    );
+
+    const results = await Promise.allSettled([
+      service.refresh('same-refresh-token'),
+      service.refresh('same-refresh-token'),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(2);
+    expect(prisma.refreshToken.create).toHaveBeenCalledTimes(1);
+  });
+});

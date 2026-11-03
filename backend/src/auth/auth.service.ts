@@ -163,10 +163,23 @@ export class AuthService {
       );
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
+    // Consome o refresh token com compare-and-set: somente uma requisição
+    // concorrente pode alterar revogadoEm de null para uma data.
+    const consumed = await this.prisma.refreshToken.updateMany({
+      where: {
+        id: stored.id,
+        revogadoEm: null,
+        expiraEm: { gt: new Date() },
+      },
       data: { revogadoEm: new Date() },
     });
+
+    if (consumed.count !== 1) {
+      throw DomainError.unauthorized(
+        'AUTH_REFRESH_INVALID',
+        'Refresh token inválido, expirado ou já utilizado',
+      );
+    }
 
     return this.buildSession(user);
   }
