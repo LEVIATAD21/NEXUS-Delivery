@@ -28,7 +28,7 @@ Documentos relacionados:
 **Snapshot documental:** 2 de novembro de 2026.  
 **Branch:** main.  
 **Commit de código atual:** c7fc6145a969e627779308bbe90ca5ef7b543784.  
-**Backend CI:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — em andamento.  
+**Backend CI:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — sucesso (quality, docker e loadtest-smoke).  
 **Frontend checks:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso.  
 **Evidência recente:** o baseline de sessões autenticadas com 100 VUs passou no [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898); login+escrita e diagnóstico 1.000 VUs ainda aguardavam conclusão desse run no snapshot.
 
