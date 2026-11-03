@@ -84,6 +84,9 @@ jobs:
 
   loadtest-smoke:
     needs: quality
+    concurrency:
+      group: nexus-delivery-k6-loadtest
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
