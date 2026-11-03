@@ -52,15 +52,44 @@ export class AuthService {
       throw DomainError.conflict('AUTH_EMAIL_IN_USE', 'E-mail já cadastrado');
     }
 
-    const customer = await this.prisma.customer.create({
-      data: {
-        nome: dto.nome,
-        email: dto.email.toLowerCase(),
-        senhaHash: await this.hashPassword(dto.senha),
-        telefone: dto.telefone,
-        cpf: dto.cpf,
-      },
-    });
+    let customer: Awaited<ReturnType<PrismaService['customer']['create']>>;
+    try {
+      customer = await this.prisma.customer.create({
+        data: {
+          nome: dto.nome,
+          email: dto.email.toLowerCase(),
+          senhaHash: await this.hashPassword(dto.senha),
+          telefone: dto.telefone,
+          cpf: dto.cpf,
+        },
+      });
+    } catch (error) {
+      // A consulta anterior melhora a mensagem, mas não elimina a corrida:
+      // a constraint UNIQUE do PostgreSQL é a autoridade final.
+      const prismaError = error as {
+        code?: unknown;
+        meta?: { target?: unknown };
+      };
+      if (prismaError.code === 'P2002') {
+        const target = Array.isArray(prismaError.meta?.target)
+          ? prismaError.meta.target.join(',').toLowerCase()
+          : String(prismaError.meta?.target ?? '').toLowerCase();
+
+        if (target.includes('email')) {
+          throw DomainError.conflict(
+            'AUTH_EMAIL_IN_USE',
+            'E-mail já cadastrado',
+          );
+        }
+        if (target.includes('cpf')) {
+          throw DomainError.conflict(
+            'AUTH_CPF_IN_USE',
+            'CPF já cadastrado',
+          );
+        }
+      }
+      throw error;
+    }
 
     const user: AuthUser = {
       sub: customer.id,
