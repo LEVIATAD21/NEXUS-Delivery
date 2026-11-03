@@ -15,17 +15,15 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          # Expo SDK 58 exige Node >= 22.13 na linha 22; CI usa Node 22 LTS.
+          # Versões suportadas pelo package.json: Node 22.13+ ou 24.3+.
           node-version: 22
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install dependencies (reproducible)
         run: npm ci
-      # Auditoria mantida como sinalização, sem bloquear o pipeline.
-      # As 3 vulnerabilidades high restantes (image-size, node-forge, postcss)
-      # são transitivas do toolchain do Expo SDK 54 e só são resolvidas pela
-      # atualização do SDK (expo@58), que está sendo tratada em tarefa separada.
-      # Ver docs/CI-CD.md para o detalhamento das vulnerabilidades pendentes.
+      # Auditoria é informativa e não bloqueia este pipeline.
+      # Não use npm audit fix --force sem revisar o impacto no Expo/Metro.
+      # O snapshot da auditoria e os advisories conhecidos estão em docs/CI-CD.md.
       - name: Dependency security audit
         run: npm audit --audit-level=high
         continue-on-error: true

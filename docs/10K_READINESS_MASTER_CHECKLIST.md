@@ -27,10 +27,9 @@ Documentos relacionados:
 
 **Snapshot documental:** 2 de novembro de 2026.  
 **Branch:** main.  
-**Commit documental atual:** 82c74cc6820e1d470e15a080293abc9c37012574.
-**Commit de código validado:** 759a4d64e8fc3dc3f3cd43aa35a4b4ff21ce8957.  
-**Workflow:** [backend-ci — execução 41508668266](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668266).  
-**Frontend checks:** [execução 41508668396](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668396).
+**Commit de código atual:** 952b6af9e4c7630f49749a3669625343eb27e73f.  
+**Backend CI:** [execução 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898) — quality aprovado; Docker e carga em execução no snapshot.  
+**Frontend checks:** [execução 41555221818](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221818) — sucesso.
 
 ### 1.1. Evidências positivas
 
@@ -58,7 +57,7 @@ Documentos relacionados:
 
 - [ ] **Perfil de 100 VUs — resultados não repetíveis:** uma execução anterior registrou 2.205 iterações, 7.019 requisições, login P95 ~233 ms e leitura P95 ~18,7 ms; porém o log adicional `github-actions-100vus-reads` enviado em 2 de novembro de 2026 foi interrompido com 95 VUs ativos, login P95 5.204,7 ms (limite 5.000 ms), leitura P95 764,4 ms, 0% de falhas HTTP e 100% de checks. O perfil misturava login e leitura, portanto não comprova capacidade estável das sessões autenticadas.
 - [ ] **Novo baseline de 100 sessões autenticadas:** o workflow foi alterado para usar JWTs pré-emitidos, isolando leituras do custo de bcrypt; aguarda resultado do CI desta revisão.
-- [ ] **Diagnóstico de até 1.000 sessões autenticadas no mesmo host:** o workflow usará JWTs pré-emitidos; resultado ainda não validado.
+- [ ] **Diagnóstico single-host de 1.000 sessões autenticadas:** a execução 41510702598 atingiu 1.000 VUs e completou 30.623 iterações/94.874 requisições, mas registrou 2,11% de falhas HTTP e checks de 97,89%. O limite diagnóstico de 5% passou; o critério de produção abaixo de 1% não passou. A repetição está em andamento no run 41555221898.
 - [ ] **Diagnóstico single-host anterior com login por VU:** reprovado/interrompido em 283 VUs reais, taxa de falhas HTTP ~5,1%, login P95 ~10 s. Não comprova 1.000 ou 10.000 sessões sustentadas.
 - [ ] **10.000 VUs simultâneos:** ainda não testados em infraestrutura distribuída independente.
 - [ ] **Staging real:** não há endpoint ou credenciais de staging configurados neste repositório.

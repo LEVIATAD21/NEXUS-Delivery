@@ -11,23 +11,27 @@ Este documento descreve os workflows, correções históricas e estado de valida
 
 O job `docker` depende de `quality`. Se quality falhar, o Docker job será ignorado. O job `loadtest-smoke` executa em ambiente Compose descartável com PostgreSQL e backend isolados.
 
-## Última execução confirmada — 2 de novembro de 2026
+## Últimas execuções verificadas — 2 de novembro de 2026 (horário de Brasília)
 
-Commit: `67f17bda2025090cf863b99704f3e0ffdd9487fa`.
+**Commit de correção atual:** `952b6af9e4c7630f49749a3669625343eb27e73f`.
 
-- [x] Frontend checks: sucesso — [run 41506231609](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231609).
-- [x] Backend quality: sucesso — dependências, Prisma Client, migrations, lint, TypeScript, testes unitários, build e seed.
-- [x] Docker build: sucesso.
-- [x] Ambiente k6 isolado: API e PostgreSQL iniciaram e health check passou.
-- [x] Smoke test autenticado: sucesso.
-- [x] Escrita concorrente com 25 VUs: sucesso — 547 iterações, 1.770 requisições, zero falhas HTTP e checks 100%.
-- [ ] Baseline autenticado de 100 VUs: falhou por login P95 de ~5.448 ms, acima do threshold de 5.000 ms.
-- [ ] Diagnóstico single-host até 1.000 VUs: abortado com ~200 VUs ativos e ~5,08% de falhas HTTP.
-- [ ] Teste distribuído de 10.000 VUs: não configurado; staging e geradores independentes ainda não existem neste repositório.
+- [x] Frontend checks do commit atual: sucesso — [run 41555221818](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221818). Incluiu `npm ci`, TypeScript, validação Expo, Expo Doctor e export Android.
+- [x] Backend quality do commit atual: sucesso — instalação, Prisma Client, migrations, lint, typecheck, testes, build e seed — [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898).
+- [ ] Docker build e k6 do commit atual: em execução no momento deste registro. Não marcar como concluídos até consultar o resultado final do run.
+- [x] O frontend está em Expo SDK 58.0.0 e React Native 0.88.1; a configuração pública foi validada no CI.
 
-**Run de referência:** [backend-ci 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664).
+### Evidência de carga anterior — run 41510702598
 
-A execução do workflow terminou com falha porque o job de carga não atingiu os thresholds. Isso não invalida as etapas quality e docker, que concluíram com sucesso. Também não permite declarar capacidade de 1.000 ou 10.000 usuários.
+- Smoke autenticado: sucesso.
+- Baseline com 100 VUs que misturava login por senha e leituras: **reprovado** pelo login P95 de 5.204,7 ms, acima do limite de 5.000 ms. Leituras P95 764,4 ms; falhas HTTP 0%; checks 100%.
+- Escrita concorrente com 25 VUs: sucesso; 546 iterações, P95 de criação de pedido ~20,5 ms, login P95 ~379,5 ms, falhas HTTP 0%, checks 100%.
+- Diagnóstico single-host com JWTs pré-emitidos, configurado para até 1.000 VUs: completou a rampa e atingiu o pico configurado de 1.000 VUs; 30.623 iterações e 94.874 requisições, ~283 req/s. P95 das leituras ~540,4 ms e P95 HTTP ~540,3 ms.
+- O diagnóstico registrou **2,11% de falhas HTTP** (2.002 em 94.874 requisições), checks em 97,89% e ao menos um timeout de leitura de ~10 segundos. O limite diagnóstico permissivo de 5% foi atingido, mas o critério de produção de menos de 1% não foi. Portanto, trata-se de evidência de que o ensaio single-host chegou a 1.000 VUs, não de aprovação para produção ou 10.000 sessões.
+- O job de carga do run 41510702598 terminou com falha por causa do baseline de 100 VUs; o diagnóstico de 1.000 VUs completou seu próprio threshold diagnóstico.
+
+**Run anterior:** [backend-ci 41510702598](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41510702598).
+
+O run atual separa o baseline de sessões pré-autenticadas do cenário de login por senha + escrita. O relatório final deve ser atualizado depois que o run 41555221898 terminar.
 
 ## Variáveis do quality
 
@@ -46,7 +50,7 @@ O tsconfig da raiz foi configurado para excluir `backend/` e manter a verificaç
 
 ### 3. Frontend — Expo Doctor
 
-Foram corrigidas dependências de `expo-font` e a versão de patch do React Native compatível com Expo SDK 54. O histórico de validação reporta 18/18 checks do Expo Doctor.
+O manifesto atual fixa Expo SDK 58 (`expo ~58.0.0`) e React Native 0.88.1. No run 41555221818, `expo config --type public`, Expo Doctor e export Android concluíram com sucesso. Os registros históricos de SDK 54/18 checks pertencem a uma configuração anterior e não descrevem mais o manifesto atual.
 
 ### 4. Backend — npm 10 vs npm 11
 
@@ -75,22 +79,20 @@ O Compose de carga usa banco descartável, provedor MOCK e bind em loopback. O s
 3. **Rate limiting distribuído:** o guard atual usa memória local e não compartilha contadores entre réplicas.
 4. **Staging:** configurar ambiente real de homologação com API, banco e serviços isolados.
 5. **Carga distribuída:** configurar geradores k6 independentes e consolidar métricas de todas as máquinas.
-6. **Vulnerabilidades do Expo SDK 54:** auditoria anterior identificou 30 vulnerabilidades transitivas (1 low, 26 moderate e 3 high); revisar e corrigir sem aplicar atualização forçada incompatível.
+6. **Auditoria de dependências:** o run 41555221818 identificou 11 vulnerabilidades moderadas no toolchain Expo/Metro; revisar a árvore e corrigir sem downgrade ou atualização forçada incompatível.
 7. **Observabilidade:** preservar métricas e relatórios de cada execução e ampliar alertas.
 8. **Alta disponibilidade:** múltiplas réplicas, failover, backup e recuperação ainda precisam de teste.
 
-## Vulnerabilidades pendentes do frontend
+## Auditoria de dependências do frontend
 
-A auditoria anterior reportou 30 vulnerabilidades transitivas (1 low, 26 moderate e 3 high), associadas ao toolchain do Expo SDK 54. A etapa aparece nos logs, mas possui exceção de continuidade enquanto a atualização de SDK é tratada separadamente.
+Snapshot da auditoria executada no CI em 2 de novembro de 2026 (horário de Brasília), com Expo SDK 58.0.0:
+- **11 vulnerabilidades moderadas** reportadas.
+- O relatório citou `glob` e `minimatch`, transitivos do toolchain Expo/Metro.
+- Nenhuma vulnerabilidade alta foi listada nesse relatório.
+- A sugestão `npm audit fix --force` indicou instalação de `expo@51.0.39`, o que seria downgrade incompatível com o manifesto atual. Não executar essa correção forçada.
+- O step `npm audit --audit-level=high` é informativo e configurado com `continue-on-error: true`; aprovação do pipeline não significa ausência de vulnerabilidades moderadas.
 
-| Severidade | Pacote | Contexto registrado |
-|---|---|---|
-| high | `postcss` | via `@expo/metro-config` |
-| high | `node-forge` | toolchain Expo |
-| high | `image-size` | processamento de assets |
-| moderate | `uuid`, `deepmerge`, `glob`, `minimatch` etc. | dependências transitivas Expo |
-
-Não executar `npm audit fix --force` sem revisão do impacto na versão do Expo SDK.
+A próxima revisão deve identificar versões corrigidas compatíveis com Expo SDK 58, validar com `npm ci`, Expo Doctor e export Android, e só então atualizar o lockfile.
 
 ## Como validar localmente
 

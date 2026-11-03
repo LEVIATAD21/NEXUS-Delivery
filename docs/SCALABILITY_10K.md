@@ -5,11 +5,10 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 ## Estado medido — 2 de novembro de 2026
 
 **Branch:** main.  
-**Commit de código testado:** `759a4d64e8fc3dc3f3cd43aa35a4b4ff21ce8957`.  
-**Log adicional analisado:** execução `github-actions-100vus-reads`, anexada em 2 de novembro de 2026.  
-**Backend CI:** [execução 41508668266](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668266) — sucesso.  
-**Frontend checks:** [execução 41508668396](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668396) — sucesso.  
-**Relatório k6:** artifact `nexus-k6-smoke-report` da execução 41508668266.
+**Commit de código com separação de cenários:** `952b6af9e4c7630f49749a3669625343eb27e73f`.  
+**Backend CI:** [execução 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898) — quality aprovado; Docker e carga ainda em execução no momento do snapshot.  
+**Frontend checks:** [execução 41555221818](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221818) — sucesso.  
+**Execução de carga anterior:** [backend-ci 41510702598](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41510702598).
 
 ### Verificações aprovadas
 
@@ -59,10 +58,14 @@ Correção aplicada nesta revisão: o baseline de 100 VUs passa a usar JWTs pré
 
 ### Diagnóstico single-host de sessões — até 1.000 VUs
 
-- O workflow está configurado para consumir JWTs pré-emitidos e medir sessões sem executar bcrypt em cada VU.
-- A execução anterior não acionou esse diagnóstico porque o commit não continha a marca `[loadtest-diagnostic]`.
-- Esta revisão altera arquivos de backend e usa a marca exigida no commit para acionar o ensaio.
-- Até o diagnóstico terminar e seus artefatos serem revisados, não há evidência de 1.000 sessões simultâneas sustentadas.
+A execução anterior 41510702598 usou JWTs pré-emitidos e completou a rampa até 1.000 VUs configurados:
+- Máximo observado no gauge `vus_max`: 1.000.
+- Iterações concluídas: 30.623.
+- Requisições: 94.874; média reportada ~283 req/s.
+- P95 de leitura: ~540,4 ms; P95 de HTTP: ~540,3 ms.
+- Falhas HTTP: **2,11%** (2.002/94.874); checks: **97,89%** (threshold diagnóstico >95% passou).
+- Houve timeout de uma requisição de leitura (~10 s) e latência máxima reportada de ~10,03 s.
+- Interpretação: o ensaio atingiu 1.000 VUs em um único host, mas não atende ao critério de produção de menos de 1% de erros. O CI atual repete a medição com a separação de cenário ajustada; resultado final ainda pendente no run 41555221898.
 
 ### Histórico de falha — login em carga
 
@@ -112,7 +115,7 @@ Até esses critérios serem medidos, 10.000 é uma meta de capacidade, não uma 
 
 ## Próximas ações técnicas
 
-1. Executar o diagnóstico de até 1.000 sessões com JWTs pré-emitidos.
+1. Comparar a repetição do diagnóstico de 1.000 sessões no run 41555221898 com a execução anterior de 2,11% de falhas HTTP.
 2. Capturar e revisar P50/P95/P99, falhas HTTP, checks, CPU, RAM, conexões e locks.
 3. Preservar um teste de login por senha em concorrência limitada e medir a latência de login separadamente do perfil de sessões autenticadas.
 4. Adicionar teste concorrente da mesma `Idempotency-Key` e garantir uma única operação persistida.

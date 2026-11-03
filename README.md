@@ -9,8 +9,8 @@
 **Uma experiência de delivery com identidade própria, navegação direta e foco no cliente.**
 
 [![Frontend checks](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml/badge.svg)](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/workflows/frontend-checks.yml)
-![React Native](https://img.shields.io/badge/React_Native-0.81-20232A?logo=react)
-![Expo SDK](https://img.shields.io/badge/Expo_SDK-54-000020?logo=expo)
+![React Native](https://img.shields.io/badge/React_Native-0.88.1-20232A?logo=react)
+![Expo SDK](https://img.shields.io/badge/Expo_SDK-58-000020?logo=expo)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)
 ![Platform](https://img.shields.io/badge/Android%20%7C%20iOS-ready%20for%20testing-FF2438)
 
@@ -53,7 +53,7 @@ A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nex
 ## 🧰 Stack
 
 - React Native
-- Expo SDK 54
+- Expo SDK 58
 - TypeScript com modo strict
 - React Native Animated
 - GitHub Actions para verificação automática
@@ -62,12 +62,12 @@ A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nex
 
 ## 🚀 Executar localmente
 
-**Requisitos:** Node.js 20 ou superior e npm.
+**Requisitos:** Node.js 22.13 ou superior na linha 22, ou 24.3 ou superior na linha 24, e npm.
 
 ```bash
 git clone https://github.com/LEVIATAD21/NEXUS-Delivery.git
 cd NEXUS-Delivery
-npm install
+npm ci
 npm start
 ```
 
