@@ -50,14 +50,15 @@ Documentos relacionados:
 - [x] Seed de carga para 10.000 clientes e respectivos endereços foi executado no ambiente descartável; as contas usam e-mails distintos e senha fictícia compartilhada apenas para teste.
 - [x] O seeder cria 10.000 JWTs individuais com claims de cliente e grava o arquivo somente em `/tmp` no container efêmero; o workflow copia o arquivo para `/tmp` do runner para a medição de sessões pré-autenticadas.
 - [x] O relatório k6 remove `setup_data` antes de persistir JSON, evitando armazenar tokens de acesso no artifact.
-- [x] Baseline autenticado de leitura com 100 VUs passou: 2.205 iterações, 7.019 requisições, 64,385 req/s, login P95 ~233 ms, leitura P95 ~18,7 ms, zero falhas HTTP e 100% dos checks.
 - [x] Teste de escrita com 25 VUs passou: 540 iterações, 1.749 requisições, 15,921 req/s, criação de pedido P95 ~28,3 ms, zero falhas HTTP e 100% dos checks.
 - [x] Geração e exportação temporária de 10.000 JWTs de sessão distintos passou; os tokens não são persistidos nos relatórios k6.
 - [x] O pipeline coletou relatório k6, amostras de recursos e estatísticas do PostgreSQL e removeu o ambiente temporário ao final.
 
 ### 1.2. Falhas e limites medidos — não aprovados
 
-- [ ] **Diagnóstico de até 1.000 sessões autenticadas no mesmo host:** pendente de execução. O run 41508668266 gerou/exportou os JWTs e passou nos testes anteriores, mas pulou o diagnóstico porque o commit não tinha a marca `[loadtest-diagnostic]`. Esta atualização dispara a etapa.
+- [ ] **Perfil de 100 VUs — resultados não repetíveis:** uma execução anterior registrou 2.205 iterações, 7.019 requisições, login P95 ~233 ms e leitura P95 ~18,7 ms; porém o log adicional `github-actions-100vus-reads` enviado em 2 de novembro de 2026 foi interrompido com 95 VUs ativos, login P95 5.204,7 ms (limite 5.000 ms), leitura P95 764,4 ms, 0% de falhas HTTP e 100% de checks. O perfil misturava login e leitura, portanto não comprova capacidade estável das sessões autenticadas.
+- [ ] **Novo baseline de 100 sessões autenticadas:** o workflow foi alterado para usar JWTs pré-emitidos, isolando leituras do custo de bcrypt; aguarda resultado do CI desta revisão.
+- [ ] **Diagnóstico de até 1.000 sessões autenticadas no mesmo host:** o workflow usará JWTs pré-emitidos; resultado ainda não validado.
 - [ ] **Diagnóstico single-host anterior com login por VU:** reprovado/interrompido em 283 VUs reais, taxa de falhas HTTP ~5,1%, login P95 ~10 s. Não comprova 1.000 ou 10.000 sessões sustentadas.
 - [ ] **10.000 VUs simultâneos:** ainda não testados em infraestrutura distribuída independente.
 - [ ] **Staging real:** não há endpoint ou credenciais de staging configurados neste repositório.
@@ -65,7 +66,7 @@ Documentos relacionados:
 - [ ] **Rate limiting distribuído:** o guard atual usa memória local do processo; precisa ser substituído ou complementado antes de operar com múltiplas réplicas.
 - [ ] **Release comercial:** o frontend ainda contém fluxos demonstrativos e precisa de integração real, testes físicos e validação operacional.
 
-**Conclusão atual:** o projeto possui verificações de qualidade e componentes de backend implementados, mas ainda não está aprovado para 10.000 usuários simultâneos nem para lançamento comercial.
+**Conclusão atual:** o projeto possui verificações de qualidade e componentes de backend implementados, mas ainda não está aprovado para 10.000 usuários simultâneos nem para lançamento comercial. A divergência entre execuções de 100 VUs foi registrada; o CI agora separa sessões pré-autenticadas de login por senha para produzir medições comparáveis.
 
 ## 2. Definição de capacidade, tráfego e SLOs
 

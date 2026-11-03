@@ -85,12 +85,18 @@ O cenário principal representa clientes autenticados. O smoke test também
 autentica os perfis de restaurante e entregador, mas não representa 10.000
 restaurantes ou 10.000 entregadores.
 
-O CI também gera 10.000 JWTs de teste distintos no container temporário e executa
-um perfil separado de sessões pré-autenticadas (`LOAD_TEST_PREISSUED_TOKENS=1`).
-Esse perfil remove o custo de bcrypt do caminho de leitura e mede a capacidade da
-API de atender sessões já autenticadas. O baseline de 100 VUs sem esse parâmetro
-continua medindo login real. O arquivo JWT é copiado para `/tmp` do runner e não
-deve ser incluído em artifacts ou versionado.
+O CI gera 10.000 JWTs de teste distintos no container temporário e usa esse arquivo
+no baseline de 100 VUs (`LOAD_TEST_PREISSUED_TOKENS=1`). Esse cenário mede sessões
+já autenticadas e não mistura a latência de bcrypt com a latência de leitura da API.
+O teste de 25 VUs para criação concorrente de pedidos continua usando login por senha
+em cada VU, preservando uma verificação real de autenticação sob concorrência limitada.
+O diagnóstico de até 1.000 VUs também usa sessões pré-autenticadas. O arquivo JWT é
+copiado para `/tmp` do runner, recebe permissão restrita, é removido no cleanup e
+não deve ser incluído em artifacts ou versionado.
+
+O modo de sessões pré-autenticadas não mede latência de login. A latência de login
+deve ser avaliada separadamente, sem confundir o custo de bcrypt com a capacidade de
+atendimento das rotas autenticadas.
 
 ## Execução distribuída em quatro geradores k6
 

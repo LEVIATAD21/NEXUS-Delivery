@@ -33,15 +33,30 @@ const SMOKE = __ENV.SMOKE === "1";
 const CREATE_ORDERS = __ENV.CREATE_ORDERS === "1";
 const USE_PREISSUED_TOKENS = __ENV.LOAD_TEST_PREISSUED_TOKENS === "1";
 const AUTH_TOKENS_FILE = __ENV.AUTH_TOKENS_FILE || "";
-const PREISSUED_TOKENS = USE_PREISSUED_TOKENS
-  ? JSON.parse(open(AUTH_TOKENS_FILE))
-  : [];
-if (USE_PREISSUED_TOKENS && !AUTH_TOKENS_FILE) {
-  throw new Error("LOAD_TEST_PREISSUED_TOKENS exige AUTH_TOKENS_FILE.");
+
+function loadPreissuedTokens() {
+  if (!USE_PREISSUED_TOKENS) return [];
+  if (!AUTH_TOKENS_FILE) {
+    throw new Error("LOAD_TEST_PREISSUED_TOKENS exige AUTH_TOKENS_FILE.");
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(open(AUTH_TOKENS_FILE));
+  } catch (_) {
+    throw new Error("AUTH_TOKENS_FILE não pôde ser lido como JSON válido.");
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error("AUTH_TOKENS_FILE deve conter uma lista JSON de JWTs.");
+  }
+  if (parsed.some((item) => typeof item !== "string" || item.split(".").length !== 3)) {
+    throw new Error("AUTH_TOKENS_FILE contém um ou mais JWTs inválidos.");
+  }
+  return parsed;
 }
-if (USE_PREISSUED_TOKENS && !Array.isArray(PREISSUED_TOKENS)) {
-  throw new Error("AUTH_TOKENS_FILE deve conter uma lista JSON de JWTs.");
-}
+
+const PREISSUED_TOKENS = loadPreissuedTokens();
 const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
 const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
 const READ_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<10000" : "p(95)<1000";
@@ -81,6 +96,10 @@ if (!Number.isInteger(requestedMaxVUs) || requestedMaxVUs < 1 || requestedMaxVUs
   throw new Error("MAX_VUS deve ser um inteiro entre 1 e 10000.");
 }
 const MAX_VUS = requestedMaxVUs;
+const REQUIRED_USER_COUNT = SMOKE ? 1 : MAX_VUS;
+if (CUSTOMER_USER_OFFSET + REQUIRED_USER_COUNT > CUSTOMER_USER_COUNT) {
+  throw new Error("A faixa de VUs excede LOAD_TEST_USER_COUNT; ajuste o offset ou o total de contas.");
+}
 
 const targetSteps = [100, 250, 500, 1000, 2500, 5000, 7500, 10000]
   .filter((target) => target < MAX_VUS);
@@ -117,15 +136,17 @@ export const options = SMOKE
       },
       thresholds: {
         http_req_failed: [{
-          threshold: LOAD_TEST_DIAGNOSTIC ? "rate<0.05" : "rate<0.02",
+          threshold: HTTP_FAILURE_RATE_LIMIT,
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
-        login_duration: [{
-          threshold: LOGIN_P95_LIMIT,
-          abortOnFail: true,
-          delayAbortEval: "20s",
-        }],
+        ...(!USE_PREISSUED_TOKENS ? {
+          login_duration: [{
+            threshold: LOGIN_P95_LIMIT,
+            abortOnFail: true,
+            delayAbortEval: "20s",
+          }],
+        } : {}),
         ...(!LOAD_TEST_DIAGNOSTIC ? {
           read_duration: [{
             threshold: READ_P95_LIMIT,
@@ -139,7 +160,7 @@ export const options = SMOKE
           }],
         } : {}),
         checks: [{
-          threshold: LOAD_TEST_DIAGNOSTIC ? "rate>0.95" : "rate>0.98",
+          threshold: CHECKS_RATE_LIMIT,
           abortOnFail: true,
           delayAbortEval: "20s",
         }],
@@ -221,11 +242,13 @@ export function setup() {
     tipo: "COURIER",
   }, "entregador");
 
-  const loadCustomerToken = login("/auth/login", {
-    email: customerEmailForVu(1),
-    senha: PASSWORD,
-    tipo: "CUSTOMER",
-  }, "cliente de carga");
+  const loadCustomerToken = USE_PREISSUED_TOKENS
+    ? null
+    : login("/auth/login", {
+        email: customerEmailForVu(1),
+        senha: PASSWORD,
+        tipo: "CUSTOMER",
+      }, "cliente de carga");
 
   console.log("[NEXUS] Preflight aprovado: API, PostgreSQL, cliente, restaurante, entregador e cliente de carga autenticaram.");
   return { ready: true, customerToken, restaurantToken, courierToken, loadCustomerToken };
@@ -371,6 +394,7 @@ export function handleSummary(data) {
     runId: RUN_ID,
     smoke: SMOKE,
     maxVUsConfigured: SMOKE ? 1 : MAX_VUS,
+    authenticationMode: USE_PREISSUED_TOKENS ? "preissued-session-token" : "password-login-per-vu",
     metrics: data.metrics,
   };
   const output = {};

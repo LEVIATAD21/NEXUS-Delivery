@@ -6,7 +6,7 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 
 **Branch:** main.  
 **Commit de código testado:** `759a4d64e8fc3dc3f3cd43aa35a4b4ff21ce8957`.  
-**Commit documental atual antes desta atualização:** `82c74cc6820e1d470e15a080293abc9c37012574`.  
+**Log adicional analisado:** execução `github-actions-100vus-reads`, anexada em 2 de novembro de 2026.  
 **Backend CI:** [execução 41508668266](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668266) — sucesso.  
 **Frontend checks:** [execução 41508668396](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41508668396) — sucesso.  
 **Relatório k6:** artifact `nexus-k6-smoke-report` da execução 41508668266.
@@ -22,17 +22,20 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 - Seed de 10.000 clientes e 10.000 endereços fictícios distintos — sucesso.
 - Geração de 10.000 JWTs temporários distintos e exportação do arquivo para o runner — sucesso. Os tokens são usados apenas no diagnóstico de sessões; não são incluídos nos relatórios k6.
 
-### Baseline autenticado de leitura — 100 VUs
+### Baseline de sessões autenticadas — 100 VUs
 
-- VUs reais máximos: 100.
-- Iterações: 2.205.
-- Requisições HTTP: 7.019.
-- Vazão média reportada: 64,385 req/s.
-- Login P95: 233,4 ms.
-- Leitura P95: 18,7 ms.
-- Falhas HTTP: 0%.
-- Checks funcionais: 100%.
-- Resultado: **aprovado pelos thresholds desta execução**.
+Uma execução anterior do CI registrou 2.205 iterações, 7.019 requisições, 64,385 req/s, P95 de login de 233,4 ms, P95 de leitura de 18,7 ms, zero falhas HTTP e 100% dos checks. Esse resultado isolado não demonstrou estabilidade repetível.
+
+O log adicional enviado em 2 de novembro de 2026 para `github-actions-100vus-reads` apresentou:
+- VUs reais máximos observados: 95 (100 configurados).
+- Iterações concluídas: 143; interrompidas: 95.
+- Requisições HTTP: 891; taxa reportada: ~29,74 req/s.
+- Login P95: **5.204,7 ms**, acima do limite de 5.000 ms.
+- Leitura P95: 764,4 ms, abaixo do limite de 1.000 ms.
+- Falhas HTTP: 0%; checks funcionais: 100%.
+- Resultado: **reprovado pelo threshold de login**, com interrupção antecipada. O teste misturava login por senha e leitura autenticada; não deve ser tratado como prova de falha das rotas de leitura.
+
+Correção aplicada nesta revisão: o baseline de 100 VUs passa a usar JWTs pré-emitidos para medir sessões autenticadas sem o custo de bcrypt no caminho de carga. O teste de 25 VUs mantém login real por senha junto com criação concorrente de pedidos. O resultado do novo perfil de 100 VUs só será considerado aprovado após a execução do CI desta revisão.
 
 ### Escrita concorrente de pedidos — 25 VUs
 
@@ -56,10 +59,10 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 
 ### Diagnóstico single-host de sessões — até 1.000 VUs
 
-- A execução 41508668266 gerou e exportou os JWTs, mas o step de diagnóstico foi **pulado** porque o commit que disparou o workflow não continha a marca `[loadtest-diagnostic]`.
-- O workflow já está preparado para consumir os JWTs pré-emitidos e testar sessões autenticadas sem executar bcrypt em cada VU.
-- Esta atualização documental dispara uma nova execução com a marca exigida.
-- Até esse diagnóstico terminar, não há evidência atual de 1.000 sessões simultâneas sustentadas.
+- O workflow está configurado para consumir JWTs pré-emitidos e medir sessões sem executar bcrypt em cada VU.
+- A execução anterior não acionou esse diagnóstico porque o commit não continha a marca `[loadtest-diagnostic]`.
+- Esta revisão altera arquivos de backend e usa a marca exigida no commit para acionar o ensaio.
+- Até o diagnóstico terminar e seus artefatos serem revisados, não há evidência de 1.000 sessões simultâneas sustentadas.
 
 ### Histórico de falha — login em carga
 
@@ -111,6 +114,6 @@ Até esses critérios serem medidos, 10.000 é uma meta de capacidade, não uma 
 
 1. Executar o diagnóstico de até 1.000 sessões com JWTs pré-emitidos.
 2. Capturar e revisar P50/P95/P99, falhas HTTP, checks, CPU, RAM, conexões e locks.
-3. Medir separadamente a autenticação em carga e investigar bcrypt/event-loop se o P95 voltar a degradar.
+3. Preservar um teste de login por senha em concorrência limitada e medir a latência de login separadamente do perfil de sessões autenticadas.
 4. Adicionar teste concorrente da mesma `Idempotency-Key` e garantir uma única operação persistida.
 5. Preparar staging e geradores independentes antes do ensaio distribuído de 10.000 VUs.

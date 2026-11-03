@@ -151,18 +151,20 @@ jobs:
             -e LOAD_TEST_USER_OFFSET=0 \
             backend/load-tests/stress.js
 
-      - name: Run 100-VU authenticated read baseline
+      - name: Run 100-VU pre-authenticated session read baseline
         run: |
           k6 run \
-            -e RUN_ID=github-actions-100vus-reads \
+            -e RUN_ID=github-actions-100vus-sessions \
             -e BASE_URL=http://127.0.0.1:13001/api/v1 \
             -e SEED_PASSWORD=NexusLoadTest2026!Local \
+            -e LOAD_TEST_PREISSUED_TOKENS=1 \
+            -e AUTH_TOKENS_FILE=/tmp/nexus-load-test-auth-tokens.json \
             -e LOAD_TEST_USER_COUNT=10000 \
             -e LOAD_TEST_USER_OFFSET=0 \
             -e MAX_VUS=100 \
             backend/load-tests/stress.js
 
-      - name: Run 25-VU concurrent order-write test
+      - name: Run 25-VU password-login and concurrent order-write test
         if: always() && steps.api_ready.outcome == 'success' && steps.k6_smoke.outcome == 'success'
         run: |
           k6 run \
