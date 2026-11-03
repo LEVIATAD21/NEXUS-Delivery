@@ -13,12 +13,13 @@ O job `docker` depende de `quality`. Se quality falhar, o Docker job será ignor
 
 ## Últimas execuções verificadas — 2 de novembro de 2026 (horário de Brasília)
 
-**Commit de correção atual:** `952b6af9e4c7630f49749a3669625343eb27e73f`.
+**Commit de código atual:** `c7fc6145a969e627779308bbe90ca5ef7b543784`.
 
-- [x] Frontend checks do commit atual: sucesso — [run 41555221818](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221818). Incluiu `npm ci`, TypeScript, validação Expo, Expo Doctor e export Android.
-- [x] Backend quality do commit atual: sucesso — instalação, Prisma Client, migrations, lint, typecheck, testes, build e seed — [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898).
-- [ ] Docker build e k6 do commit atual: em execução no momento deste registro. Não marcar como concluídos até consultar o resultado final do run.
+- [x] Frontend checks do commit atual: sucesso — [run 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629). Incluiu `npm ci`, TypeScript, validação Expo, Expo Doctor e export Android.
+- [ ] Backend CI do commit atual: em execução — [run 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579).
+- [x] No commit anterior `952b6af`, backend quality e Docker passaram e o baseline de sessões pré-autenticadas com 100 VUs passou; o cenário de login por senha + escrita continuava em execução na última consulta — [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898).
 - [x] O frontend está em Expo SDK 58.0.0 e React Native 0.88.1; a configuração pública foi validada no CI.
+- [x] A lista de JWTs pré-emitidos usa `SharedArray` para evitar replicação integral por VU; a execução do commit atual ainda precisa validar o efeito no diagnóstico de 1.000 VUs.
 
 ### Evidência de carga anterior — run 41510702598
 
@@ -31,7 +32,7 @@ O job `docker` depende de `quality`. Se quality falhar, o Docker job será ignor
 
 **Run anterior:** [backend-ci 41510702598](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41510702598).
 
-O run atual separa o baseline de sessões pré-autenticadas do cenário de login por senha + escrita. O relatório final deve ser atualizado depois que o run 41555221898 terminar.
+O run `952b6af` separa o baseline de sessões pré-autenticadas do cenário de login por senha + escrita. O commit atual `c7fc614` também aplica `SharedArray` ao conjunto de JWTs. Atualizar os resultados depois que os runs 41555221898 e 41556043579 terminarem.
 
 ## Variáveis do quality
 

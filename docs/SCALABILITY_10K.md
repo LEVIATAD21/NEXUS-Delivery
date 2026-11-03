@@ -5,9 +5,10 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 ## Estado medido — 2 de novembro de 2026
 
 **Branch:** main.  
-**Commit de código com separação de cenários:** `952b6af9e4c7630f49749a3669625343eb27e73f`.  
-**Backend CI:** [execução 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898) — quality aprovado; Docker e carga ainda em execução no momento do snapshot.  
-**Frontend checks:** [execução 41555221818](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221818) — sucesso.  
+**Commit de código atual:** `c7fc6145a969e627779308bbe90ca5ef7b543784` (inclui `SharedArray` para os JWTs do k6).  
+**Backend CI atual:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — em andamento no momento do snapshot.  
+**Frontend checks atual:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso.  
+**Baseline anterior de 100 VUs pré-autenticados:** passo aprovado no [backend-ci 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898); demais cenários ainda em execução no snapshot.  
 **Execução de carga anterior:** [backend-ci 41510702598](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41510702598).
 
 ### Verificações aprovadas
@@ -34,7 +35,7 @@ O log adicional enviado em 2 de novembro de 2026 para `github-actions-100vus-rea
 - Falhas HTTP: 0%; checks funcionais: 100%.
 - Resultado: **reprovado pelo threshold de login**, com interrupção antecipada. O teste misturava login por senha e leitura autenticada; não deve ser tratado como prova de falha das rotas de leitura.
 
-Correção aplicada nesta revisão: o baseline de 100 VUs passa a usar JWTs pré-emitidos para medir sessões autenticadas sem o custo de bcrypt no caminho de carga. O teste de 25 VUs mantém login real por senha junto com criação concorrente de pedidos. O resultado do novo perfil de 100 VUs só será considerado aprovado após a execução do CI desta revisão.
+Correção aplicada: o baseline de 100 VUs usa JWTs pré-emitidos para medir sessões autenticadas sem o custo de bcrypt no caminho de carga; esses tokens são lidos com `SharedArray` do k6 para evitar uma cópia integral do dataset por VU. O teste de 25 VUs mantém login real por senha junto com criação concorrente de pedidos. O resultado do novo perfil de 100 VUs só será considerado aprovado após a execução do CI desta revisão.
 
 ### Escrita concorrente de pedidos — 25 VUs
 
@@ -65,7 +66,7 @@ A execução anterior 41510702598 usou JWTs pré-emitidos e completou a rampa at
 - P95 de leitura: ~540,4 ms; P95 de HTTP: ~540,3 ms.
 - Falhas HTTP: **2,11%** (2.002/94.874); checks: **97,89%** (threshold diagnóstico >95% passou).
 - Houve timeout de uma requisição de leitura (~10 s) e latência máxima reportada de ~10,03 s.
-- Interpretação: o ensaio atingiu 1.000 VUs em um único host, mas não atende ao critério de produção de menos de 1% de erros. O CI atual repete a medição com a separação de cenário ajustada; resultado final ainda pendente no run 41555221898.
+- Interpretação: o ensaio atingiu 1.000 VUs em um único host, mas não atende ao critério de produção de menos de 1% de erros. O CI do commit `952b6af` repetiu o cenário e aprovou o passo de 100 VUs pré-autenticados; o restante do run ainda estava em andamento. O commit `c7fc614` acrescenta `SharedArray` e precisa concluir seu próprio CI antes da validação final.
 
 ### Histórico de falha — login em carga
 
