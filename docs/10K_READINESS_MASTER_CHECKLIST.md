@@ -53,6 +53,7 @@ Documentos relacionados:
 - [x] Teste de escrita com 25 VUs passou: 540 iterações, 1.749 requisições, 15,921 req/s, criação de pedido P95 ~28,3 ms, zero falhas HTTP e 100% dos checks.
 - [x] Geração e exportação temporária de 10.000 JWTs de sessão distintos passou; os tokens não são persistidos nos relatórios k6.
 - [x] O pipeline coletou relatório k6, amostras de recursos e estatísticas do PostgreSQL e removeu o ambiente temporário ao final.
+- [x] Diagnóstico single-host de 1.000 sessões pré-autenticadas aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855): 1.000 VUs máximos, 38.931 iterações, 119.797 requisições, P95 agregado de leitura ~148,0 ms, 0% de falhas HTTP e 100% de checks. O teste usou tokens pré-emitidos e perfil de leitura; não representa 1.000 logins simultâneos nem substitui staging/distribuído.
 - [x] Rotação de refresh token implementada com compare-and-set atômico (`updateMany` condicionado a token não revogado e não expirado); PR #3 integrado em `main` no commit `19b9499`.
 - [x] Teste unitário de concorrência comprova que, entre duas requisições simultâneas com o mesmo refresh token, somente uma consome o token e emite nova sessão.
 - [x] Backend CI do PR #3 aprovado: quality (lint, TypeScript, testes unitários e build), Docker e loadtest-smoke; [run 41566847606](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41566847606). Frontend checks aprovados em [41566847636](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41566847636). Os workflows de validação pós-merge estão em andamento.
@@ -61,7 +62,7 @@ Documentos relacionados:
 
 - [ ] **Perfil de 100 VUs — resultados não repetíveis:** uma execução anterior registrou 2.205 iterações, 7.019 requisições, login P95 ~233 ms e leitura P95 ~18,7 ms; porém o log adicional `github-actions-100vus-reads` enviado em 2 de novembro de 2026 foi interrompido com 95 VUs ativos, login P95 5.204,7 ms (limite 5.000 ms), leitura P95 764,4 ms, 0% de falhas HTTP e 100% de checks. O perfil misturava login e leitura, portanto não comprova capacidade estável das sessões autenticadas.
 - [x] **Baseline de 100 sessões autenticadas:** passou no run 41555221898 com 2.183 iterações, 6.853 requisições, leitura P95 ~7,73 ms, 0% de falhas HTTP e checks 100%. O commit c7fc614 usa `SharedArray` para reduzir memória duplicada do gerador; a mesma configuração também passou no run 41556043579.
-- [ ] **Diagnóstico single-host de 1.000 sessões autenticadas:** o run 41555221898 atingiu 1.000 VUs e completou 31.437 iterações/97.315 requisições; leitura P95 ~474,95 ms, falhas HTTP 1,8558% (1.806 timeouts), checks 98,144%. O antigo limite diagnóstico de 5% passou, mas não o SLO de produção abaixo de 1%. Esta revisão adiciona índices para as rotas afetadas e reduz o limite diagnóstico para 2%; aguarda reexecução.
+- [x] **Diagnóstico single-host de 1.000 sessões pré-autenticadas:** reexecutado e aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855), com 38.931 iterações, 119.797 requisições, leitura P95 ~148,0 ms, 0% de falhas HTTP e checks 100%. A execução anterior do run 41555221898 havia registrado P95 ~474,95 ms e 1,8558% de falhas; a melhoria foi confirmada na nova rodada. Limite: diagnóstico single-host de leitura autenticada, não valida 1.000 logins simultâneos nem alta disponibilidade.
 - [ ] **Diagnóstico single-host anterior com login por VU:** reprovado/interrompido em 283 VUs reais, taxa de falhas HTTP ~5,1%, login P95 ~10 s. Não comprova 1.000 ou 10.000 sessões sustentadas.
 - [ ] **10.000 VUs simultâneos:** ainda não testados em infraestrutura distribuída independente.
 - [ ] **Staging real:** não há endpoint ou credenciais de staging configurados neste repositório.
@@ -864,7 +865,7 @@ Executar na sequência abaixo em ambiente aprovado e separado. Não avançar par
 - [ ] 100 VUs — leitura/autenticação; teste mais recente falhou no P95 de login.
 - [ ] 250 VUs.
 - [ ] 500 VUs.
-- [ ] 1.000 VUs — diagnóstico do runner único foi interrompido com aproximadamente 200 VUs ativos.
+- [x] 1.000 VUs — diagnóstico single-host de sessões pré-autenticadas aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855): 38.931 iterações, 119.797 requisições, P95 de leitura ~148,0 ms, 0% de falhas HTTP e checks 100%. Não equivale ao teste distribuído de produção.
 - [ ] 2.500 VUs.
 - [ ] 5.000 VUs.
 - [ ] 7.500 VUs.
@@ -1015,7 +1016,7 @@ Só marcar a seção como aprovada depois de todas as evidências abaixo existir
 2. [ ] Repetir 100 VUs até passar com os limites originais.
 3. [x] Corrigir rotação concorrente de refresh token e adicionar teste de replay; integrado em `main` (`19b9499`), PR #3 com CI aprovado.
 3. [ ] Concluir e ampliar os testes de escrita de pedidos.
-4. [ ] Diagnosticar a falha de 5,08% no ensaio de até 1.000 VUs.
+4. [x] Reexecutar e aprovar o diagnóstico single-host de 1.000 sessões pré-autenticadas; [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855). O resultado anterior de 1,8558% de falhas foi superado, mas ainda falta validação distribuída em staging.
 5. [ ] Implementar rate limiting distribuído.
 6. [ ] Dimensionar e validar pool do Prisma/PostgreSQL para várias réplicas.
 7. [ ] Criar ambiente de staging e serviços necessários.
@@ -1038,6 +1039,7 @@ Atualizar esta tabela a cada rodada relevante:
 | 02/11/2026 | 67f17bd | Smoke autenticado | 1 | 1 | Aprovado | [Actions 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664) |
 | 02/11/2026 | 67f17bd | Escrita de pedidos | 25 | 25 | Aprovado | [Actions 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664) |
 | 02/11/2026 | 67f17bd | Leitura/autenticação | 100 | Interrompido por threshold | Reprovado: login P95 5.448 ms | [Actions 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664) |
-| 02/11/2026 | 67f17bd | Diagnóstico single-host | 1.000 | Aproximadamente 200 no abort | Reprovado: HTTP failures 5,08%; login P95 10.001 ms | [Actions 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664) |
+| 02/11/2026 | 67f17bd | Diagnóstico single-host com login por VU | 1.000 | ~200 no abort | Reprovado: HTTP failures 5,08%; login P95 10.001 ms | [Actions 41506231664](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41506231664) |
+| 03/11/2026 | 0978a4c | Diagnóstico single-host com sessões pré-autenticadas | 1.000 | 1.000 | Aprovado no threshold diagnóstico: 38.931 iterações, 119.797 requisições, leitura P95 ~148,0 ms, 0% falhas HTTP, checks 100% | [Actions 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855) |
 
 **Regra de manutenção:** não marcar item como concluído apenas porque existe um arquivo, endpoint, mock ou teste unitário. Registrar separadamente implementação, teste automatizado, teste de integração, teste de carga e aprovação operacional.
