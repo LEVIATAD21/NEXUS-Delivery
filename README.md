@@ -62,7 +62,7 @@ A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nex
 
 ## 🚀 Executar localmente
 
-**Requisitos:** Node.js 22.13 ou superior na linha 22, ou 24.3 ou superior na linha 24, e npm.
+**Requisitos:** Node.js 22.13 ou superior na linha 22, 24.3 ou superior na linha 24, ou 26.0 ou superior, e npm.
 
 ```bash
 git clone https://github.com/LEVIATAD21/NEXUS-Delivery.git

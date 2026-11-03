@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
+import { SharedArray } from "k6/data";
 import { Trend } from "k6/metrics";
 
 const BASE = (__ENV.BASE_URL || "http://127.0.0.1:13001/api/v1").replace(/\/+$/, "");
@@ -56,7 +57,9 @@ function loadPreissuedTokens() {
   return parsed;
 }
 
-const PREISSUED_TOKENS = loadPreissuedTokens();
+const PREISSUED_TOKENS = USE_PREISSUED_TOKENS
+  ? new SharedArray("nexus-preissued-auth-tokens", loadPreissuedTokens)
+  : [];
 const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
 const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
 const READ_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<10000" : "p(95)<1000";

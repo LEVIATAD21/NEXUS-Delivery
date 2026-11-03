@@ -75,7 +75,7 @@ O Compose de carga usa banco descartável, provedor MOCK e bind em loopback. O s
 ## Pendências abertas
 
 1. **Login acima do SLO no baseline de 100 VUs:** medir separadamente consulta de usuário, bcrypt, JWT e persistência do refresh token.
-2. **Falhas HTTP no diagnóstico de carga:** investigar o ponto de degradação; o teste chegou a aproximadamente 200 VUs ativos e foi interrompido quando a taxa de erro chegou a ~5,08%.
+2. **Falhas HTTP no diagnóstico de 1.000 VUs:** investigar os timeouts e a pressão nas rotas de perfil/endereço; o run 41510702598 atingiu 1.000 VUs, concluiu a rampa, mas registrou 2,11% de falhas HTTP (critério de produção: abaixo de 1%) e latência máxima ~10,03 s.
 3. **Rate limiting distribuído:** o guard atual usa memória local e não compartilha contadores entre réplicas.
 4. **Staging:** configurar ambiente real de homologação com API, banco e serviços isolados.
 5. **Carga distribuída:** configurar geradores k6 independentes e consolidar métricas de todas as máquinas.

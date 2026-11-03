@@ -85,8 +85,8 @@ O cenário principal representa clientes autenticados. O smoke test também
 autentica os perfis de restaurante e entregador, mas não representa 10.000
 restaurantes ou 10.000 entregadores.
 
-O CI gera 10.000 JWTs de teste distintos no container temporário e usa esse arquivo
-no baseline de 100 VUs (`LOAD_TEST_PREISSUED_TOKENS=1`). Esse cenário mede sessões
+O CI gera 10.000 JWTs de teste distintos no container temporário e carrega esse arquivo com `SharedArray` do k6, compartilhando os dados somente de leitura entre VUs em vez de duplicar a lista por runtime. Isso reduz a memória do gerador. O arquivo
+é usado no baseline de 100 VUs (`LOAD_TEST_PREISSUED_TOKENS=1`). Esse cenário mede sessões
 já autenticadas e não mistura a latência de bcrypt com a latência de leitura da API.
 O teste de 25 VUs para criação concorrente de pedidos continua usando login por senha
 em cada VU, preservando uma verificação real de autenticação sob concorrência limitada.
