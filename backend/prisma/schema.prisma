@@ -222,7 +222,8 @@ model Restaurant {
   assinatura         Subscription?
   transacoes         FinancialTransaction[]
 
-  @@index([statusConta])
+  // Public listing: status filter + stable alphabetical order.
+  @@index([statusConta, nomeFantasia])
   @@map("restaurante")
 }
 
@@ -274,7 +275,8 @@ model Address {
   principal   Boolean  @default(false)
   criadoEm    DateTime @default(now())
 
-  @@index([clienteId, principal, criadoEm])
+  // Matches API ordering: principal DESC, createdAt ASC.
+  @@index([clienteId, principal(sort: Desc), criadoEm(sort: Asc)])
   @@map("endereco")
 }
 
@@ -294,7 +296,8 @@ model Product {
 
   itens OrderItem[]
 
-  @@index([restauranteId, status])
+  // Active menu lookup ordered by category/name.
+  @@index([restauranteId, status, categoria, nome])
   @@map("produto")
 }
 

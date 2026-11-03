@@ -13,13 +13,14 @@ O job `docker` depende de `quality`. Se quality falhar, o Docker job será ignor
 
 ## Últimas execuções verificadas — 2 de novembro de 2026 (horário de Brasília)
 
-**Commit de código atual:** `c7fc6145a969e627779308bbe90ca5ef7b543784`.
+**Commit da revisão de índices:** aguardando CI.
 
-- [x] Frontend checks do commit atual: sucesso — [run 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629). Incluiu `npm ci`, TypeScript, validação Expo, Expo Doctor e export Android.
-- [ ] Backend CI do commit atual: em execução — [run 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579).
-- [x] No commit anterior `952b6af`, backend quality e Docker passaram e o baseline de sessões pré-autenticadas com 100 VUs passou; o cenário de login por senha + escrita continuava em execução na última consulta — [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898).
+- [x] Backend quality, Docker, baseline 100 VUs, escrita 25 VUs e diagnóstico de 1.000 VUs concluídos no [run 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898).
+- [x] O diagnóstico desse run atingiu 1.000 VUs, 31.437 iterações e 97.315 requisições, mas registrou 1,8558% de falhas HTTP; não cumpre o SLO de produção abaixo de 1%.
+- [x] Frontend checks do commit `c7fc614`: sucesso — [run 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629).
+- [x] Backend CI do commit `c7fc614`: sucesso em quality, Docker, smoke, 100 VUs e 25 VUs — [run 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579). O diagnóstico de 1.000 VUs foi pulado por ausência da marca `[loadtest-diagnostic]`.
 - [x] O frontend está em Expo SDK 58.0.0 e React Native 0.88.1; a configuração pública foi validada no CI.
-- [x] A lista de JWTs pré-emitidos usa `SharedArray` para evitar replicação integral por VU; a execução do commit atual ainda precisa validar o efeito no diagnóstico de 1.000 VUs.
+- [x] Os JWTs pré-emitidos usam `SharedArray`; esta revisão adiciona índices compostos às leituras mais acionadas e executa novamente o diagnóstico.
 
 ### Evidência de carga anterior — run 41510702598
 

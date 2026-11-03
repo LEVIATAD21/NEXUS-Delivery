@@ -132,7 +132,7 @@ A implementação do backend está em [`backend/README.md`](backend/README.md) (
 | Estoque e disponibilidade | Backend implementado; integração do frontend pendente |
 | Pagamentos | Backend com MOCK/adapter; cobrança real e fluxo de produção pendentes |
 | Rastreamento | Fluxo real de GPS/eventos ainda precisa ser concluído |
-| Backend | Quality e Docker passaram; baseline de sessões pré-autenticadas com 100 VUs aprovado no run 41555221898; cenários seguintes em validação |
+| Backend | Quality, Docker, 100 VUs e escrita com 25 VUs aprovados; diagnóstico de 1.000 VUs atingiu o pico, mas teve 1,86% de timeouts; correção de índices em validação |
 | Capacidade de 10.000 usuários | Meta não certificada; staging e teste distribuído pendentes |
 | Painel administrativo web | Fora deste repositório |
 | Testes físicos e submissão às lojas | Ainda necessários |

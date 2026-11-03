@@ -62,10 +62,10 @@ const PREISSUED_TOKENS = USE_PREISSUED_TOKENS
   : [];
 const LOAD_TEST_DIAGNOSTIC = __ENV.LOAD_TEST_DIAGNOSTIC === "1";
 const LOGIN_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<30000" : "p(95)<5000";
-const READ_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<10000" : "p(95)<1000";
+const READ_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<2000" : "p(95)<1000";
 const CREATE_ORDER_P95_LIMIT = LOAD_TEST_DIAGNOSTIC ? "p(95)<15000" : "p(95)<4000";
-const HTTP_FAILURE_RATE_LIMIT = LOAD_TEST_DIAGNOSTIC ? "rate<0.05" : "rate<0.02";
-const CHECKS_RATE_LIMIT = LOAD_TEST_DIAGNOSTIC ? "rate>0.95" : "rate>0.98";
+const HTTP_FAILURE_RATE_LIMIT = "rate<0.02";
+const CHECKS_RATE_LIMIT = "rate>0.98";
 const RUN_ID = (__ENV.RUN_ID || "manual").replace(/[^a-zA-Z0-9_-]/g, "-");
 const CUSTOMER_USER_COUNT = Number(__ENV.LOAD_TEST_USER_COUNT || "10000");
 const CUSTOMER_USER_OFFSET = Number(__ENV.LOAD_TEST_USER_OFFSET || "0");
@@ -150,7 +150,13 @@ export const options = SMOKE
             delayAbortEval: "20s",
           }],
         } : {}),
-        ...(!LOAD_TEST_DIAGNOSTIC ? {
+        ...(LOAD_TEST_DIAGNOSTIC ? {
+          read_duration: [{
+            threshold: READ_P95_LIMIT,
+            abortOnFail: true,
+            delayAbortEval: "20s",
+          }],
+        } : {
           read_duration: [{
             threshold: READ_P95_LIMIT,
             abortOnFail: true,
@@ -161,7 +167,7 @@ export const options = SMOKE
             abortOnFail: true,
             delayAbortEval: "20s",
           }],
-        } : {}),
+        }),
         checks: [{
           threshold: CHECKS_RATE_LIMIT,
           abortOnFail: true,

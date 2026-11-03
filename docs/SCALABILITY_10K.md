@@ -5,80 +5,54 @@ O checklist operacional completo e o estado de cada atividade estão em [docs/10
 ## Estado medido — 2 de novembro de 2026
 
 **Branch:** main.  
-**Commit de código atual:** `c7fc6145a969e627779308bbe90ca5ef7b543784` (inclui `SharedArray` para os JWTs do k6).  
-**Backend CI atual:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — em andamento no momento do snapshot.  
-**Frontend checks atual:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso.  
-**Baseline anterior de 100 VUs pré-autenticados:** passo aprovado no [backend-ci 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898); demais cenários ainda em execução no snapshot.  
-**Execução de carga anterior:** [backend-ci 41510702598](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41510702598).
+**Commit de referência das medições:** `952b6af9e4c7630f49749a3669625343eb27e73f`.  
+**Backend CI:** [execução 41555221898](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41555221898) — quality, Docker e loadtest-smoke concluídos com sucesso.  
+**Otimização do gerador:** [execução 41556043579](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043579) — quality, Docker, smoke, 100 VUs e 25 VUs aprovados; o diagnóstico de 1.000 VUs foi pulado porque o commit não continha a marca de execução diagnóstica.  
+**Frontend checks:** [execução 41556043629](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41556043629) — sucesso.
 
-### Verificações aprovadas
+### Baseline de sessões autenticadas — 100 VUs (run 41555221898)
 
-- Backend quality: lint, TypeScript, testes unitários, build e seed — sucesso.
-- Build Docker — sucesso.
-- Compose isolado, PostgreSQL e API — iniciaram corretamente.
-- Health check — sucesso.
-- Smoke autenticado: cliente, restaurante e entregador — sucesso.
-- Criação de pedido e replay sequencial da mesma `Idempotency-Key` — sucesso; replay devolveu a resposta original.
-- Seed de 10.000 clientes e 10.000 endereços fictícios distintos — sucesso.
-- Geração de 10.000 JWTs temporários distintos e exportação do arquivo para o runner — sucesso. Os tokens são usados apenas no diagnóstico de sessões; não são incluídos nos relatórios k6.
+- Iterações concluídas: **2.183**.
+- Requisições HTTP: **6.853** (~62,95 req/s).
+- P95 de leitura: **7,73 ms**.
+- P95 HTTP: **7,75 ms**.
+- Falhas HTTP: **0%**; checks: **100%**.
+- Resultado: aprovado pelos thresholds de leitura/sessão. O login feito no preflight para os perfis seed não representa autenticação sob carga.
 
-### Baseline de sessões autenticadas — 100 VUs
+### Escrita concorrente — 25 VUs (run 41555221898)
 
-Uma execução anterior do CI registrou 2.205 iterações, 7.019 requisições, 64,385 req/s, P95 de login de 233,4 ms, P95 de leitura de 18,7 ms, zero falhas HTTP e 100% dos checks. Esse resultado isolado não demonstrou estabilidade repetível.
+- Iterações: **538**; requisições: **1.743** (~15,95 req/s).
+- Login P95: **379,8 ms**.
+- Leitura P95: **12,83 ms**.
+- Criação de pedido P95: **35,94 ms**.
+- Falhas HTTP: **0%**; checks: **100%**.
+- Resultado: aprovado pelos thresholds desta execução.
 
-O log adicional enviado em 2 de novembro de 2026 para `github-actions-100vus-reads` apresentou:
-- VUs reais máximos observados: 95 (100 configurados).
-- Iterações concluídas: 143; interrompidas: 95.
-- Requisições HTTP: 891; taxa reportada: ~29,74 req/s.
-- Login P95: **5.204,7 ms**, acima do limite de 5.000 ms.
-- Leitura P95: 764,4 ms, abaixo do limite de 1.000 ms.
-- Falhas HTTP: 0%; checks funcionais: 100%.
-- Resultado: **reprovado pelo threshold de login**, com interrupção antecipada. O teste misturava login por senha e leitura autenticada; não deve ser tratado como prova de falha das rotas de leitura.
+### Diagnóstico de sessões autenticadas — até 1.000 VUs (run 41555221898)
 
-Correção aplicada: o baseline de 100 VUs usa JWTs pré-emitidos para medir sessões autenticadas sem o custo de bcrypt no caminho de carga; esses tokens são lidos com `SharedArray` do k6 para evitar uma cópia integral do dataset por VU. O teste de 25 VUs mantém login real por senha junto com criação concorrente de pedidos. O resultado do novo perfil de 100 VUs só será considerado aprovado após a execução do CI desta revisão.
+- VUs configurados e pico observado: **1.000**.
+- Iterações concluídas: **31.437**.
+- Requisições HTTP: **97.315** (~290,68 req/s).
+- P95 de leitura: **474,95 ms**; P95 HTTP: **474,94 ms**.
+- Falhas HTTP: **1,8558%** (**1.806** falhas); checks: **98,144%**.
+- O diagnóstico concluiu e passou no threshold anterior de 5% de falhas e 95% de checks, mas **não atende ao SLO de produção abaixo de 1% de falhas**.
+- Os 1.806 erros registrados foram timeouts de requisição, distribuídos pelas rotas `/restaurants`, detalhe/menu público, `/customers/me`, endereços e `/orders`. O pico de 1.000 VUs foi atingido, mas não significa 1.000 sessões sem erro.
 
-### Escrita concorrente de pedidos — 25 VUs
+### Recursos amostrados — run 41555221898
 
-- VUs reais máximos: 25.
-- Iterações: 540.
-- Requisições HTTP: 1.749.
-- Vazão média reportada: 15,921 req/s.
-- Login P95: 217,9 ms.
-- Criação de pedido P95: 28,3 ms.
-- Falhas HTTP: 0%.
-- Checks funcionais: 100%.
-- Resultado: **aprovado pelos thresholds desta execução**.
+- Backend: CPU média amostrada **104,19%**, pico **146,15%**; memória máxima observada ~182 MiB.
+- PostgreSQL: CPU média amostrada **15,03%**, pico **26,04%**; memória máxima observada ~106 MiB.
+- A amostragem mostra pressão maior no processo da API do que no banco, mas não identifica sozinha o custo interno exato (JWT, serialização, guards, Prisma ou event loop).
 
-### Recursos observados durante a execução
+### Correções desta revisão
 
-- Backend: pico amostrado de CPU ~93,7%; memória ~89 MiB.
-- PostgreSQL: pico amostrado de CPU ~6,9%; memória ~74 MiB.
-- Conexões PostgreSQL: pico observado de 16 no snapshot do monitor.
-- Locks aguardando: zero nas amostras.
-- Essas métricas pertencem ao runner hospedado do CI e não representam dimensionamento de produção.
+- Índices compostos novos para listagem pública de restaurantes, ordenação de endereços de clientes e leitura de cardápio ativo.
+- Threshold de diagnóstico ajustado para menos de 2% de falhas, checks acima de 98% e P95 de leitura abaixo de 2 segundos. O SLO de produção permanece abaixo de 1% de falhas e P95 de leitura abaixo de 1 segundo.
+- A próxima execução marcada `[loadtest-diagnostic]` validará os novos índices e thresholds; nenhuma melhoria de capacidade será declarada antes da medição.
 
-### Diagnóstico single-host de sessões — até 1.000 VUs
+### Histórico de falha do baseline misto — 100 VUs
 
-A execução anterior 41510702598 usou JWTs pré-emitidos e completou a rampa até 1.000 VUs configurados:
-- Máximo observado no gauge `vus_max`: 1.000.
-- Iterações concluídas: 30.623.
-- Requisições: 94.874; média reportada ~283 req/s.
-- P95 de leitura: ~540,4 ms; P95 de HTTP: ~540,3 ms.
-- Falhas HTTP: **2,11%** (2.002/94.874); checks: **97,89%** (threshold diagnóstico >95% passou).
-- Houve timeout de uma requisição de leitura (~10 s) e latência máxima reportada de ~10,03 s.
-- Interpretação: o ensaio atingiu 1.000 VUs em um único host, mas não atende ao critério de produção de menos de 1% de erros. O CI do commit `952b6af` repetiu o cenário e aprovou o passo de 100 VUs pré-autenticados; o restante do run ainda estava em andamento. O commit `c7fc614` acrescenta `SharedArray` e precisa concluir seu próprio CI antes da validação final.
-
-### Histórico de falha — login em carga
-
-Em execuções anteriores, o baseline de login apresentou variação e chegou a reprovar o P95 de 5 s. No diagnóstico single-host anterior, com login realizado por VU, a execução atingiu 283 VUs reais e foi interrompida quando a taxa de falhas HTTP chegou a cerca de 5,1%; o P95 de login chegou a aproximadamente 10 s. Esse resultado indicou pressão no backend, mas não mediu isoladamente a capacidade de sessões já autenticadas.
-
-## 10.000 VUs distribuídos
-
-- Ainda não executados em infraestrutura distribuída independente.
-- O repositório não contém endpoint ou credenciais de staging configurados.
-- O diagnóstico single-host do GitHub Actions não substitui teste distribuído.
-- Não usar produção nem o notebook do desenvolvedor como alvo ou gerador.
-- O plano com quatro geradores independentes está em [backend/load-tests/README.md](../backend/load-tests/README.md).
+A execução anterior `github-actions-100vus-reads` misturava login por senha e leitura: login P95 **5.204,7 ms**, leitura P95 **764,4 ms**, falhas HTTP 0% e checks 100%. Ela foi reprovada pelo threshold de login. O cenário foi separado: o baseline de sessões usa JWTs pré-emitidos; o teste de 25 VUs mantém login por senha real.
 
 ## Otimizações e implementações presentes
 
