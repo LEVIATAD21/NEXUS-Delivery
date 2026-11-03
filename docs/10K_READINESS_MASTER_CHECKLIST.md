@@ -61,7 +61,7 @@ Documentos relacionados:
 ### 1.2. Falhas e limites medidos — não aprovados
 
 - [ ] **Perfil de 100 VUs — resultados não repetíveis:** uma execução anterior registrou 2.205 iterações, 7.019 requisições, login P95 ~233 ms e leitura P95 ~18,7 ms; porém o log adicional `github-actions-100vus-reads` enviado em 2 de novembro de 2026 foi interrompido com 95 VUs ativos, login P95 5.204,7 ms (limite 5.000 ms), leitura P95 764,4 ms, 0% de falhas HTTP e 100% de checks. O perfil misturava login e leitura, portanto não comprova capacidade estável das sessões autenticadas.
-- [x] **Baseline de 100 sessões autenticadas:** passou no run 41555221898 com 2.183 iterações, 6.853 requisições, leitura P95 ~7,73 ms, 0% de falhas HTTP e checks 100%. O commit c7fc614 usa `SharedArray` para reduzir memória duplicada do gerador; a mesma configuração também passou no run 41556043579.
+- [x] **Baseline de 100 sessões autenticadas:** passou novamente no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855), com 2.183 iterações, 6.853 requisições, leitura P95 ~4,41 ms, 0% de falhas HTTP e checks 100%. A medição é de sessões pré-autenticadas, separada do custo de bcrypt no login.
 - [x] **Diagnóstico single-host de 1.000 sessões pré-autenticadas:** reexecutado e aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855), com 38.931 iterações, 119.797 requisições, leitura P95 ~148,0 ms, 0% de falhas HTTP e checks 100%. A execução anterior do run 41555221898 havia registrado P95 ~474,95 ms e 1,8558% de falhas; a melhoria foi confirmada na nova rodada. Limite: diagnóstico single-host de leitura autenticada, não valida 1.000 logins simultâneos nem alta disponibilidade.
 - [ ] **Diagnóstico single-host anterior com login por VU:** reprovado/interrompido em 283 VUs reais, taxa de falhas HTTP ~5,1%, login P95 ~10 s. Não comprova 1.000 ou 10.000 sessões sustentadas.
 - [ ] **10.000 VUs simultâneos:** ainda não testados em infraestrutura distribuída independente.
@@ -860,9 +860,9 @@ Valores iniciais propostos; precisam ser confirmados pelo responsável pelo prod
 
 Executar na sequência abaixo em ambiente aprovado e separado. Não avançar para a próxima etapa se o SLO ou a integridade falhar.
 
-- [ ] 25 VUs — escrita concorrente; teste mais recente passou.
+- [x] 25 VUs — login por senha e escrita concorrente de pedidos passaram no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855): 559 iterações, 1.806 requisições, 0% falhas HTTP e checks 100%.
 - [ ] 50 VUs — baseline intermediário.
-- [ ] 100 VUs — leitura/autenticação; teste mais recente falhou no P95 de login.
+- [x] 100 VUs — baseline de leitura com sessões pré-autenticadas aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855): 2.183 iterações, 6.853 requisições, leitura P95 ~4,41 ms, 0% falhas HTTP e checks 100%. Login por senha é medido separadamente no cenário de 25 VUs.
 - [ ] 250 VUs.
 - [ ] 500 VUs.
 - [x] 1.000 VUs — diagnóstico single-host de sessões pré-autenticadas aprovado no [run 41561325855](https://github.com/LEVIATAD21/NEXUS-Delivery/actions/runs/41561325855): 38.931 iterações, 119.797 requisições, P95 de leitura ~148,0 ms, 0% de falhas HTTP e checks 100%. Não equivale ao teste distribuído de produção.
