@@ -342,9 +342,16 @@ function createOrderOnce(addressResponse) {
 
   if (SMOKE) {
     const body = JSON.stringify(payload);
+    // 409 is expected only for the competing request that observes the
+    // same idempotency key as PENDING. The response body is still checked
+    // below so unrelated conflicts remain a failed functional check.
+    const concurrentParams = {
+      ...params,
+      responseCallback: http.expectedStatuses({ min: 200, max: 399 }, 409),
+    };
     const concurrent = http.batch([
-      { method: "POST", url: BASE + "/orders", body, params },
-      { method: "POST", url: BASE + "/orders", body, params },
+      { method: "POST", url: BASE + "/orders", body, params: concurrentParams },
+      { method: "POST", url: BASE + "/orders", body, params: concurrentParams },
     ]);
 
     const successfulIds = [];
