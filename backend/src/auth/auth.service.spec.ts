@@ -109,3 +109,77 @@ describe('AuthService refresh token rotation', () => {
     expect(prisma.refreshToken.create).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('AuthService customer registration uniqueness', () => {
+  it('returns a conflict when a concurrent registration wins the email unique constraint', async () => {
+    const prisma = {
+      customer: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockRejectedValue({
+          code: 'P2002',
+          meta: { target: ['email'] },
+        }),
+      },
+    };
+    const jwt = { signAsync: jest.fn().mockResolvedValue('access-token') };
+    const config = {
+      adminEmail: 'admin@nexus.local',
+      adminPassword: '',
+      jwtExpiresIn: '1h',
+      refreshTokenTtlDays: 30,
+    } as AppConfig;
+    const service = new AuthService(
+      prisma as unknown as PrismaService,
+      jwt as unknown as JwtService,
+      config,
+    );
+
+    await expect(service.registerCustomer({
+      nome: 'Cliente concorrente',
+      email: 'cliente@example.com',
+      senha: 'senha-forte',
+      telefone: '21999999999',
+      cpf: '12345678901',
+    } as never)).rejects.toMatchObject({
+      code: 'AUTH_EMAIL_IN_USE',
+      status: 409,
+    });
+    expect(prisma.customer.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns a conflict when the CPF unique constraint is violated', async () => {
+    const prisma = {
+      customer: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockRejectedValue({
+          code: 'P2002',
+          meta: { target: ['cpf'] },
+        }),
+      },
+    };
+    const jwt = { signAsync: jest.fn().mockResolvedValue('access-token') };
+    const config = {
+      adminEmail: 'admin@nexus.local',
+      adminPassword: '',
+      jwtExpiresIn: '1h',
+      refreshTokenTtlDays: 30,
+    } as AppConfig;
+    const service = new AuthService(
+      prisma as unknown as PrismaService,
+      jwt as unknown as JwtService,
+      config,
+    );
+
+    await expect(service.registerCustomer({
+      nome: 'Cliente concorrente',
+      email: 'outro@example.com',
+      senha: 'senha-forte',
+      telefone: '21999999999',
+      cpf: '12345678901',
+    } as never)).rejects.toMatchObject({
+      code: 'AUTH_CPF_IN_USE',
+      status: 409,
+    });
+  });
+});
