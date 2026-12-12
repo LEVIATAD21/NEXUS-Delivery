@@ -60,6 +60,18 @@ A marca vetorial está em [`assets/branding/nexus-mark.svg`](assets/branding/nex
 - EAS Build com perfis development, preview e production
 - Backend NestJS, Prisma e PostgreSQL em `backend/`
 
+## 🌐 App web — cliente, loja e entregador
+
+Em [`web/`](web/) o mesmo pedido passa pelo cliente, pela loja e pelo entregador. Cardápio, sacola, cozinha e corrida ficam ligados. Pagamento e GPS continuam simulados.
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+O app mobile (Expo) desta raiz não muda.
+
 ## 🚀 Executar localmente
 
 **Requisitos:** Node.js 22.13 ou superior na linha 22, 24.3 ou superior na linha 24, ou 26.0 ou superior, e npm.
@@ -134,7 +146,7 @@ A implementação do backend está em [`backend/README.md`](backend/README.md) (
 | Rastreamento | Fluxo real de GPS/eventos ainda precisa ser concluído |
 | Backend | Quality, Docker, 100 VUs e escrita com 25 VUs aprovados; diagnóstico de 1.000 VUs atingiu o pico, mas teve 1,86% de timeouts; correção de índices em validação |
 | Capacidade de 10.000 usuários | Meta não certificada; staging e teste distribuído pendentes |
-| Painel administrativo web | Fora deste repositório |
+| App web (cliente, loja, entregador) | Demonstração em [`web/`](web/) |
 | Testes físicos e submissão às lojas | Ainda necessários |
 
 ## Próximas etapas
