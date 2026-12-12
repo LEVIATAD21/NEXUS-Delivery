@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { getRestaurant, restaurants } from "./catalog";
-import { courierPayout, priceQuote } from "./money";
+import { courierPayout, dueNow, isLate, priceQuote } from "./money";
 import type {
   Cart,
+  ChatFrom,
+  IssueKind,
   Order,
   OrderStatus,
   PayMethod,
@@ -31,6 +33,16 @@ type Data = {
   address: string;
   courierName: string;
   seq: number;
+  saldo: number;
+  stamps: number;
+  freeDelivery: boolean;
+  tip: number;
+  schedule: string;
+  complement: string;
+  dropoff: string;
+  useSaldo: boolean;
+  fulfillment: "entrega" | "retirada";
+  changeFor: number;
   pending: PendingAdd | null;
   toast: string | null;
 };
@@ -44,6 +56,9 @@ type Actions = {
   setActiveStore: (id: string) => void;
   setCourierOnline: (on: boolean) => void;
   setProfile: (patch: Partial<Pick<Data, "profileName" | "address" | "courierName">>) => void;
+  setPrefs: (
+    patch: Partial<Pick<Data, "tip" | "schedule" | "complement" | "dropoff" | "useSaldo" | "fulfillment" | "changeFor">>,
+  ) => void;
   setCoupon: (coupon: string) => void;
   requestAdd: (restaurantId: string, itemId: string, qty: number, note: string) => void;
   confirmPending: () => void;
@@ -54,6 +69,11 @@ type Actions = {
   reorder: (orderId: string) => void;
   setOrderStatus: (orderId: string, status: OrderStatus) => void;
   claimDelivery: (orderId: string) => void;
+  finishDelivery: (orderId: string, code: string) => void;
+  sendMessage: (orderId: string, from: ChatFrom, text: string) => void;
+  resolveIssue: (orderId: string, kind: IssueKind, itemId?: string) => void;
+  rateOrder: (orderId: string, food: number, ride: number) => void;
+  requestCancel: (orderId: string) => void;
   flash: (message: string) => void;
   resetDemo: () => void;
 };
@@ -115,6 +135,32 @@ function seedOrders(): Order[] {
       courierLabel: null,
       payout: courierPayout(kuro.fee),
     },
+    {
+      id: "seed-late",
+      code: "NX-2164",
+      restaurantId: brasa.id,
+      items: [{ itemId: smash.id, name: smash.name, price: smash.price, qty: 1, note: "" }],
+      subtotal: smash.price,
+      fee: brasa.fee,
+      discount: 0,
+      total: smash.price + brasa.fee,
+      coupon: null,
+      address: "Rua das Acácias, 120 — Queimados",
+      payment: "pix",
+      status: "entregue",
+      createdAt: now - 70 * 60 * 1000,
+      mine: true,
+      customerLabel: "Você",
+      courierLabel: "Entregador",
+      payout: courierPayout(brasa.fee),
+      confirmCode: "4821",
+      refunded: 0,
+      schedule: "agora",
+      complement: "Apto 12",
+      dropoff: "Interfone não funciona, liga ao chegar",
+      tip: 0,
+      saldoUsed: 0,
+    },
   ];
 }
 
@@ -132,6 +178,16 @@ function freshData(): Data {
     address: "Rua das Acácias, 120 — Queimados",
     courierName: "Entregador",
     seq: 2200,
+    saldo: 0,
+    stamps: 4,
+    freeDelivery: false,
+    tip: 0,
+    schedule: "agora",
+    complement: "Apto 12",
+    dropoff: "Interfone não funciona, liga ao chegar",
+    useSaldo: true,
+    fulfillment: "entrega",
+    changeFor: 0,
     pending: null,
     toast: null,
   };
@@ -191,6 +247,7 @@ export const useNexus = create<Data & Actions>()(
       setActiveStore: (id) => set({ activeStoreId: id }),
       setCourierOnline: (on) => set({ courierOnline: on }),
       setProfile: (patch) => set(patch),
+      setPrefs: (patch) => set(patch),
       setCoupon: (coupon) => set({ cart: { ...get().cart, coupon } }),
       requestAdd: (restaurantId, itemId, qty, note) => {
         const cart = get().cart;
@@ -234,11 +291,14 @@ export const useNexus = create<Data & Actions>()(
       },
       clearCart: () => set({ cart: emptyCart }),
       placeOrder: (payment) => {
-        const { cart, address, unavailable, profileName, seq } = get();
+        const { cart, address, unavailable, profileName, seq, freeDelivery, tip, schedule, complement, dropoff, saldo, useSaldo } =
+          get();
+        const fulfillment = get().fulfillment ?? "entrega";
+        const changeFor = get().changeFor ?? 0;
         if (!cart.restaurantId || cart.lines.length === 0) return null;
         const place = getRestaurant(cart.restaurantId);
         if (!place) return null;
-        if (!address.trim()) {
+        if (fulfillment === "entrega" && !address.trim()) {
           get().flash("Coloca um endereço");
           return null;
         }
@@ -248,9 +308,16 @@ export const useNexus = create<Data & Actions>()(
           return null;
         }
         const subtotal = cart.lines.reduce((sum, line) => sum + line.price * line.qty, 0);
-        const quote = priceQuote(subtotal, place.fee, cart.coupon);
+        const feeBase = fulfillment === "retirada" || freeDelivery ? 0 : place.fee;
+        const tipDue = fulfillment === "retirada" ? 0 : tip;
+        const quote = priceQuote(subtotal, feeBase, cart.coupon);
         if (cart.coupon.trim() && quote.error) {
           get().flash(quote.error);
+          return null;
+        }
+        const bill = dueNow(quote.total, tipDue, saldo, useSaldo);
+        if (payment === "dinheiro" && fulfillment === "entrega" && changeFor > 0 && changeFor < bill.pay) {
+          get().flash("O valor do troco tem que cobrir o pedido");
           return null;
         }
         const code = `NX-${seq}`;
@@ -268,21 +335,37 @@ export const useNexus = create<Data & Actions>()(
           subtotal,
           fee: quote.feeDue,
           discount: quote.discount,
-          total: quote.total,
+          total: bill.pay,
           coupon: quote.code || null,
-          address: address.trim(),
+          address: fulfillment === "retirada" ? `Retirada · ${place.name}` : address.trim(),
           payment,
           status: "novo",
           createdAt: Date.now(),
           mine: true,
           customerLabel: profileName.trim() || "Você",
           courierLabel: null,
-          payout: courierPayout(place.fee),
+          payout: fulfillment === "retirada" ? 0 : quote.feeDue + tipDue,
+          tip: tipDue,
+          schedule: fulfillment === "retirada" ? "retirada" : schedule,
+          complement: fulfillment === "retirada" ? "" : complement.trim(),
+          dropoff: fulfillment === "retirada" ? "" : dropoff.trim(),
+          confirmCode: fulfillment === "retirada" ? null : String(1000 + Math.floor(Math.random() * 9000)),
+          messages: [],
+          refunded: 0,
+          issue: null,
+          foodRating: null,
+          rideRating: null,
+          saldoUsed: bill.saldoUsed,
+          fulfillment,
+          changeFor: payment === "dinheiro" && fulfillment === "entrega" ? changeFor : 0,
         };
         set({
           orders: [order, ...get().orders],
           cart: emptyCart,
           seq: seq + 1,
+          saldo: saldo - bill.saldoUsed,
+          freeDelivery: freeDelivery ? false : freeDelivery,
+          tip: 0,
           activeStoreId: place.id,
           screen: { name: "track", id: order.id },
         });
@@ -309,22 +392,155 @@ export const useNexus = create<Data & Actions>()(
         });
       },
       setOrderStatus: (orderId, status) => {
+        const prev = get().orders.find((order) => order.id === orderId);
+        let stamps = get().stamps;
+        let freeDelivery = get().freeDelivery;
+        let saldo = get().saldo;
+        let bonus: string | null = null;
+        if (prev && prev.mine && prev.status !== "entregue" && status === "entregue") {
+          stamps += 1;
+          if (stamps >= 5) {
+            stamps = 0;
+            freeDelivery = true;
+            bonus = "5ª entrega: o próximo frete é por nossa conta";
+          }
+        }
+        if (prev && status === "cancelado" && prev.status !== "cancelado") {
+          saldo += prev.saldoUsed ?? 0;
+        }
         set({
+          stamps,
+          freeDelivery,
+          saldo,
           orders: get().orders.map((order) =>
-            order.id === orderId ? { ...order, status } : order,
+            order.id === orderId
+              ? { ...order, status, saldoUsed: status === "cancelado" ? 0 : order.saldoUsed }
+              : order,
           ),
         });
+        if (bonus) get().flash(bonus);
       },
       claimDelivery: (orderId) => {
         const name = get().courierName.trim() || "Entregador";
         const order = get().orders.find((entry) => entry.id === orderId);
         if (!order || order.status !== "pronto" || order.courierLabel) return;
+        if ((order.fulfillment ?? "entrega") === "retirada") return;
         set({
           orders: get().orders.map((entry) =>
             entry.id === orderId ? { ...entry, status: "coletado", courierLabel: name } : entry,
           ),
         });
         get().flash(`${order.code} é sua`);
+      },
+      finishDelivery: (orderId, code) => {
+        const order = get().orders.find((entry) => entry.id === orderId);
+        if (!order || order.status !== "coletado") return;
+        const expected = (order.confirmCode ?? "").trim();
+        if (expected && code.trim() !== expected) {
+          get().flash("Código não confere. Só fecha na porta.");
+          return;
+        }
+        get().setOrderStatus(orderId, "entregue");
+        get().flash(`${order.code} entregue`);
+      },
+      sendMessage: (orderId, from, text) => {
+        const trimmed = text.trim().slice(0, 240);
+        if (!trimmed) return;
+        const message = { id: crypto.randomUUID(), from, text: trimmed, at: Date.now() };
+        set({
+          orders: get().orders.map((order) =>
+            order.id === orderId ? { ...order, messages: [...(order.messages ?? []), message] } : order,
+          ),
+        });
+      },
+      resolveIssue: (orderId, kind, itemId) => {
+        const order = get().orders.find((entry) => entry.id === orderId);
+        if (!order || !order.mine || order.status === "cancelado" || order.status === "novo") return;
+        const labels: Record<IssueKind, string> = {
+          faltou: "Item faltando",
+          atrasou: "Frete devolvido",
+          errado: "Pedido errado",
+          "nao-chegou": "Não chegou",
+        };
+        const label = labels[kind];
+        if ((order.issue ?? "").includes(label)) {
+          get().flash("Isso já foi compensado");
+          return;
+        }
+        if (kind === "atrasou") {
+          const place = getRestaurant(order.restaurantId);
+          if (!isLate(order.createdAt, place?.etaMax ?? 40, Date.now())) {
+            get().flash("Ainda no prazo da loja. Frete só volta depois.");
+            return;
+          }
+          if (order.fee <= 0) {
+            get().flash("Esse frete já era grátis");
+            return;
+          }
+        }
+        const already = order.refunded ?? 0;
+        const room = Math.max(0, order.subtotal + order.fee + (order.tip ?? 0) - already);
+        let credit = 0;
+        if (kind === "faltou") {
+          const item = order.items.find((entry) => entry.itemId === itemId) ?? order.items[order.items.length - 1];
+          credit = item ? item.price * item.qty : 0;
+        } else if (kind === "atrasou") {
+          credit = order.fee;
+        } else {
+          credit = room;
+        }
+        credit = Math.min(credit, room);
+        if (credit <= 0) {
+          get().flash("Esse pedido já foi compensado");
+          return;
+        }
+        const issue = order.issue ? `${order.issue} · ${label}` : label;
+        set({
+          saldo: get().saldo + credit,
+          orders: get().orders.map((entry) =>
+            entry.id === orderId ? { ...entry, refunded: already + credit, issue } : entry,
+          ),
+        });
+        get().flash(`${label}: voltou pro saldo, na hora`);
+      },
+      requestCancel: (orderId) => {
+        const order = get().orders.find((entry) => entry.id === orderId);
+        if (!order || !order.mine || order.status === "cancelado" || order.status === "entregue") return;
+        if (order.status === "novo") {
+          get().setOrderStatus(orderId, "cancelado");
+          get().flash("Cancelado. A cozinha ainda não tinha visto.");
+          return;
+        }
+        if (order.status === "coletado") {
+          get().flash("Já saiu. Fala com quem está entregando.");
+          return;
+        }
+        if (order.cancelRequested) {
+          get().flash("A cozinha já recebeu o pedido de cancelamento");
+          return;
+        }
+        const message = {
+          id: crypto.randomUUID(),
+          from: "cliente" as const,
+          text: "Pode cancelar? Ainda dá tempo.",
+          at: Date.now(),
+        };
+        set({
+          orders: get().orders.map((entry) =>
+            entry.id === orderId
+              ? { ...entry, cancelRequested: true, messages: [...(entry.messages ?? []), message] }
+              : entry,
+          ),
+        });
+        get().flash("Cancelamento pedido pra cozinha");
+      },
+      rateOrder: (orderId, food, ride) => {
+        set({
+          orders: get().orders.map((order) =>
+            order.id === orderId ? { ...order, foodRating: food, rideRating: ride } : order,
+          ),
+        });
+        get().flash("Nota separada pra comida e pra entrega");
       },
       flash: (message) => {
         if (toastTimer) clearTimeout(toastTimer);
@@ -339,7 +555,7 @@ export const useNexus = create<Data & Actions>()(
       },
     }),
     {
-      name: "nexus-delivery-v1",
+      name: "nexus-delivery-v2",
       skipHydration: true,
       storage: createJSONStorage(() =>
         typeof window === "undefined" ? memoryStorage : window.localStorage,
@@ -357,6 +573,16 @@ export const useNexus = create<Data & Actions>()(
         address: state.address,
         courierName: state.courierName,
         seq: state.seq,
+        saldo: state.saldo,
+        stamps: state.stamps,
+        freeDelivery: state.freeDelivery,
+        tip: state.tip,
+        schedule: state.schedule,
+        complement: state.complement,
+        dropoff: state.dropoff,
+        useSaldo: state.useSaldo,
+        fulfillment: state.fulfillment,
+        changeFor: state.changeFor,
       }),
     },
   ),

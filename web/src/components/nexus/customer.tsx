@@ -21,10 +21,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { categories, categoryName, getRestaurant, restaurants } from "@/lib/nexus/catalog";
-import { brl, PAY_LABEL, priceQuote, STATUS_LABEL } from "@/lib/nexus/money";
+import { brl, dueNow, isLate, isOpen, PAY_LABEL, priceQuote, STATUS_LABEL } from "@/lib/nexus/money";
 import { cartSubtotal, useNexus } from "@/lib/nexus/store";
 import type { PayMethod, Restaurant } from "@/lib/nexus/types";
 import { Age, BackBar, Empty, fieldClass, Price, PrimaryButton, Stars, StatusPill } from "./bits";
+import { HelpDesk, OrderTalk } from "./talk";
 
 const categoryIcon = {
   burger: Beef,
@@ -63,6 +64,12 @@ function helloWord() {
   return "Boa noite";
 }
 
+function useClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  return now;
+}
+
 function Home({ cat, setCat }: { cat: string; setCat: (id: string) => void }) {
   const profileName = useNexus((s) => s.profileName);
   const address = useNexus((s) => s.address);
@@ -71,6 +78,7 @@ function Home({ cat, setCat }: { cat: string; setCat: (id: string) => void }) {
   const setCoupon = useNexus((s) => s.setCoupon);
   const flash = useNexus((s) => s.flash);
   const [hello, setHello] = useState("Boa noite");
+  const now = useClock();
   useEffect(() => setHello(helloWord()), []);
   const who = profileName.trim();
   const list = restaurants.filter((place) => {
@@ -78,6 +86,8 @@ function Home({ cat, setCat }: { cat: string; setCat: (id: string) => void }) {
     if (cat === "tudo") return true;
     return place.category === cat;
   });
+  const open = now ? list.filter((place) => isOpen(place.closes, now)) : list;
+  const closed = now ? list.filter((place) => !isOpen(place.closes, now)) : [];
 
   return (
     <div className="pt-4">
@@ -90,6 +100,20 @@ function Home({ cat, setCat }: { cat: string; setCat: (id: string) => void }) {
         <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="truncate">{address}</span>
       </p>
+      <ul className="mt-4 grid grid-cols-3 gap-2 text-center">
+        <li className="rounded-2xl bg-surface px-2 py-3">
+          <span className="block text-sm font-bold">R$ 0</span>
+          <span className="text-xs text-muted">taxa de serviço</span>
+        </li>
+        <li className="rounded-2xl bg-surface px-2 py-3">
+          <span className="block text-sm font-bold">100%</span>
+          <span className="text-xs text-muted">do frete ao entregador</span>
+        </li>
+        <li className="rounded-2xl bg-surface px-2 py-3">
+          <span className="block text-sm font-bold">88%</span>
+          <span className="text-xs text-muted">da comida pra loja</span>
+        </li>
+      </ul>
 
       <button
         type="button"
@@ -136,14 +160,27 @@ function Home({ cat, setCat }: { cat: string; setCat: (id: string) => void }) {
       </button>
 
       <h2 className="mt-6 mb-3 font-display text-lg font-bold">Abertos agora</h2>
-      {list.length === 0 ? (
-        <Empty title="Nada salvo ainda" body="O coração na capa guarda a loja aqui." />
-      ) : (
+      {open.length === 0 && closed.length === 0 ? (
+        <Empty
+          title={cat === "fav" ? "Nada salvo ainda" : "Nada aberto nesse filtro"}
+          body="O coração na capa guarda a loja em Salvos."
+        />
+      ) : open.length > 0 ? (
         <div className="flex flex-col gap-4">
-          {list.map((place) => (
+          {open.map((place) => (
             <PlaceCard key={place.id} place={place} from="home" />
           ))}
         </div>
+      ) : null}
+      {closed.length > 0 && (
+        <>
+          <h2 className="mt-6 mb-3 font-display text-lg font-bold">Fechadas</h2>
+          <div className="flex flex-col gap-4">
+            {closed.map((place) => (
+              <PlaceCard key={place.id} place={place} from="home" closed />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -165,21 +202,26 @@ function SearchScreen({
   setSort: (value: SortKey) => void;
 }) {
   const favorites = useNexus((s) => s.favorites);
+  const now = useClock();
+  const [openOnly, setOpenOnly] = useState(true);
+  const [cheap, setCheap] = useState(false);
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = restaurants.filter((place) => {
       if (cat === "fav" && !favorites.includes(place.id)) return false;
       if (cat !== "tudo" && cat !== "fav" && place.category !== cat) return false;
+      if (openOnly && now && !isOpen(place.closes, now)) return false;
+      if (cheap && place.fee > 600) return false;
       if (!q) return true;
       const blob = `${place.name} ${place.kitchen} ${place.items.map((item) => item.name).join(" ")}`.toLowerCase();
       return blob.includes(q);
     });
     const ranked = [...filtered];
-    if (sort === "nota") ranked.sort((a, b) => b.rating - a.rating);
+    if (sort === "nota") ranked.sort((a, b) => b.rating - a.rating || a.etaMin - b.etaMin);
     if (sort === "tempo") ranked.sort((a, b) => a.etaMin - b.etaMin);
     if (sort === "taxa") ranked.sort((a, b) => a.fee - b.fee);
     return ranked;
-  }, [query, cat, sort, favorites]);
+  }, [query, cat, sort, favorites, openOnly, cheap, now]);
 
   return (
     <div className="pt-4">
@@ -203,7 +245,7 @@ function SearchScreen({
           </Chip>
         ))}
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {(
           [
             ["nota", "Nota"],
@@ -223,25 +265,60 @@ function SearchScreen({
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setOpenOnly((value) => !value)}
+          className={cn("h-9 rounded-full px-3 text-sm font-semibold", openOnly ? "bg-fg text-ink" : "bg-surface text-muted")}
+        >
+          Abertas
+        </button>
+        <button
+          type="button"
+          onClick={() => setCheap((value) => !value)}
+          className={cn("h-9 rounded-full px-3 text-sm font-semibold", cheap ? "bg-fg text-ink" : "bg-surface text-muted")}
+        >
+          Frete até R$ 6
+        </button>
       </div>
+      <p className="mt-2 text-xs text-muted">Sem loja patrocinada. A ordem é a que você escolheu.</p>
       <div className="mt-4 flex flex-col gap-4">
         {list.length === 0 ? (
           <Empty title="Nenhuma loja" body="Tenta outro prato ou tira o filtro." />
         ) : (
-          list.map((place) => <PlaceCard key={place.id} place={place} from="search" />)
+          list.map((place) => {
+            const q = query.trim().toLowerCase();
+            const hits = q
+              ? place.items.filter((item) => item.name.toLowerCase().includes(q)).slice(0, 2)
+              : [];
+            return (
+              <div key={place.id}>
+                <PlaceCard place={place} from="search" closed={now ? !isOpen(place.closes, now) : false} />
+                {hits.length > 0 && (
+                  <ul className="mt-2 flex flex-col gap-1 px-1">
+                    {hits.map((item) => (
+                      <li key={item.id} className="flex justify-between text-sm text-muted">
+                        <span>{item.name}</span>
+                        <span className="tabular-nums text-fg">{brl(item.price)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
     </div>
   );
 }
 
-function PlaceCard({ place, from }: { place: Restaurant; from: "home" | "search" }) {
+function PlaceCard({ place, from, closed = false }: { place: Restaurant; from: "home" | "search"; closed?: boolean }) {
   const favorites = useNexus((s) => s.favorites);
   const toggleFavorite = useNexus((s) => s.toggleFavorite);
   const setScreen = useNexus((s) => s.setScreen);
   const loved = favorites.includes(place.id);
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <article className={cn("overflow-hidden rounded-2xl border border-line bg-surface", closed && "opacity-60")}>
       <div className="relative">
         <button
           type="button"
@@ -251,7 +328,7 @@ function PlaceCard({ place, from }: { place: Restaurant; from: "home" | "search"
           <div className="relative">
             <img src={place.image} alt="" className="h-44 w-full object-cover" />
             <span className="absolute bottom-3 left-3 rounded-full bg-ink/90 px-3 py-1 text-xs font-semibold text-fg">
-              {place.etaMin}–{place.etaMax} min
+              {closed ? `Fechou às ${place.closes}` : `${place.etaMin}–${place.etaMax} min`}
             </span>
           </div>
           <div className="space-y-1 p-4">
@@ -260,7 +337,9 @@ function PlaceCard({ place, from }: { place: Restaurant; from: "home" | "search"
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <Stars rating={place.rating} />
               <span className="text-muted">{place.km}</span>
-              <span className="text-muted">{brl(place.fee)}</span>
+              <span className="text-muted">{place.fee === 0 ? "Frete grátis" : brl(place.fee)}</span>
+              <span className="text-muted">preço de balcão</span>
+              <span className="text-muted">sem pedido mínimo</span>
             </div>
           </div>
         </button>
@@ -285,9 +364,11 @@ function RestaurantScreen({ id, from }: { id: string; from: "home" | "search" })
   const favorites = useNexus((s) => s.favorites);
   const toggleFavorite = useNexus((s) => s.toggleFavorite);
   const [draft, setDraft] = useState<string | null>(null);
+  const now = useClock();
   if (!place) return <Empty title="Loja sumiu" body="Volta pro início e escolhe outra." />;
   const loved = favorites.includes(place.id);
   const item = place.items.find((entry) => entry.id === draft) ?? null;
+  const closed = now ? !isOpen(place.closes, now) : false;
 
   return (
     <div className="pt-4">
@@ -324,7 +405,15 @@ function RestaurantScreen({ id, from }: { id: string; from: "home" | "search" })
           <span>{place.km}</span>
           <span>Taxa {brl(place.fee)}</span>
           <span>Fecha {place.closes}</span>
+          <span>Preço de balcão</span>
+          <span>Sem pedido mínimo</span>
+          <span>Sem taxa de serviço</span>
         </div>
+        {closed && (
+          <p className="mt-3 rounded-xl bg-raised px-3 py-2 text-sm">
+            Fechada às {place.closes}. O cardápio fica visível. O pedido, não.
+          </p>
+        )}
       </div>
       <h2 className="mt-6 mb-2 font-display text-lg font-bold">Cardápio</h2>
       <ul className="flex flex-col gap-2">
@@ -334,7 +423,7 @@ function RestaurantScreen({ id, from }: { id: string; from: "home" | "search" })
             <li key={dish.id}>
               <button
                 type="button"
-                disabled={off}
+                disabled={off || closed}
                 onClick={() => setDraft(dish.id)}
                 className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface p-4 text-left disabled:opacity-50"
               >
@@ -345,11 +434,12 @@ function RestaurantScreen({ id, from }: { id: string; from: "home" | "search" })
                       <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-ink">Mais pedido</span>
                     )}
                     {off && <span className="text-xs font-semibold text-muted">Esgotado</span>}
+                    {closed && !off && <span className="text-xs font-semibold text-muted">Fechada</span>}
                   </span>
                   <span className="mt-1 block text-sm text-muted">{dish.detail}</span>
                   <Price cents={dish.price} className="mt-2 block font-semibold" />
                 </span>
-                {!off && (
+                {!off && !closed && (
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-ink">
                     <Plus className="size-5" />
                   </span>
@@ -436,7 +526,8 @@ function CartScreen() {
   const setScreen = useNexus((s) => s.setScreen);
   const place = cart.restaurantId ? getRestaurant(cart.restaurantId) : undefined;
   const subtotal = cartSubtotal(cart);
-  const quote = priceQuote(subtotal, place?.fee ?? 0, cart.coupon);
+  const freeDelivery = useNexus((s) => s.freeDelivery);
+  const quote = priceQuote(subtotal, freeDelivery ? 0 : (place?.fee ?? 0), cart.coupon);
 
   return (
     <div className="pt-4">
@@ -499,7 +590,19 @@ function CheckoutScreen() {
   const [sending, setSending] = useState(false);
   const place = cart.restaurantId ? getRestaurant(cart.restaurantId) : undefined;
   const subtotal = cartSubtotal(cart);
-  const quote = priceQuote(subtotal, place?.fee ?? 0, cart.coupon);
+  const freeDelivery = useNexus((s) => s.freeDelivery);
+  const tip = useNexus((s) => s.tip);
+  const schedule = useNexus((s) => s.schedule);
+  const complement = useNexus((s) => s.complement);
+  const dropoff = useNexus((s) => s.dropoff);
+  const saldo = useNexus((s) => s.saldo);
+  const useSaldo = useNexus((s) => s.useSaldo);
+  const fulfillment = useNexus((s) => s.fulfillment);
+  const changeFor = useNexus((s) => s.changeFor);
+  const setPrefs = useNexus((s) => s.setPrefs);
+  const mode = fulfillment ?? "entrega";
+  const quote = priceQuote(subtotal, mode === "retirada" || freeDelivery ? 0 : (place?.fee ?? 0), cart.coupon);
+  const bill = dueNow(quote.total, mode === "retirada" ? 0 : tip, saldo, useSaldo);
   if (!place || cart.lines.length === 0) {
     return (
       <div className="pt-4">
@@ -517,15 +620,114 @@ function CheckoutScreen() {
     <div className="pt-4">
       <BackBar title="Checkout" onBack={() => setScreen({ name: "cart" })} />
       <p className="text-sm text-muted">{place.name}</p>
-      <label className="mt-4 block text-sm font-medium" htmlFor="address">
-        Entregar em
-      </label>
-      <textarea
-        id="address"
-        value={address}
-        onChange={(event) => setProfile({ address: event.target.value })}
-        className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-raised px-3 py-3 text-base outline-none focus:border-primary"
-      />
+      <p className="mt-4 text-sm font-medium">Como recebe</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["entrega", "Entrega"],
+            ["retirada", "Retirar"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setPrefs({ fulfillment: id })}
+            className={cn(
+              "h-11 rounded-xl text-sm font-semibold",
+              mode === id ? "bg-primary text-ink" : "bg-surface text-fg",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "retirada" ? (
+        <p className="mt-2 text-sm text-muted">No balcão de {place.name}. Frete zero e sem código de porta.</p>
+      ) : (
+        <>
+          <label className="mt-4 block text-sm font-medium" htmlFor="address">
+            Entregar em
+          </label>
+          <textarea
+            id="address"
+            value={address}
+            onChange={(event) => setProfile({ address: event.target.value })}
+            className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-raised px-3 py-3 text-base outline-none focus:border-primary"
+          />
+          <label className="mt-3 block text-sm font-medium" htmlFor="complement">
+            Complemento
+          </label>
+          <input
+            id="complement"
+            value={complement}
+            onChange={(event) => setPrefs({ complement: event.target.value })}
+            placeholder="Apto, bloco, loja"
+            className={cn(fieldClass, "mt-2")}
+          />
+          <label className="mt-3 block text-sm font-medium" htmlFor="dropoff">
+            Recado pra entrega
+          </label>
+          <input
+            id="dropoff"
+            value={dropoff}
+            onChange={(event) => setPrefs({ dropoff: event.target.value })}
+            placeholder="Portaria, interfone, ponto de referência"
+            className={cn(fieldClass, "mt-2")}
+          />
+          <p className="mt-4 text-sm font-medium">Quando</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {[
+              ["agora", "Agora"],
+              ["45 min", "Em 45 min"],
+              ["1h30", "Em 1h30"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPrefs({ schedule: id })}
+                className={cn(
+                  "h-11 rounded-xl text-sm font-semibold",
+                  schedule === id ? "bg-primary text-ink" : "bg-surface text-fg",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-sm font-medium">Gorjeta</p>
+          <p className="text-xs text-muted">Desligada. Se quiser, vai inteira pra quem entrega.</p>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {[
+              [0, "Sem"],
+              [200, "R$ 2"],
+              [500, "R$ 5"],
+              [1000, "R$ 10"],
+            ].map(([cents, label]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setPrefs({ tip: Number(cents) })}
+                className={cn(
+                  "h-11 rounded-xl text-sm font-semibold",
+                  tip === cents ? "bg-primary text-ink" : "bg-surface text-fg",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {saldo > 0 && (
+        <button
+          type="button"
+          onClick={() => setPrefs({ useSaldo: !useSaldo })}
+          className="mt-4 flex h-12 w-full items-center justify-between rounded-xl bg-surface px-3 text-sm font-semibold"
+        >
+          <span>Usar saldo {brl(saldo)}</span>
+          <span>{useSaldo ? "Ligado" : "Desligado"}</span>
+        </button>
+      )}
       <p className="mt-4 text-sm font-medium">Pagamento</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {pays.map((option) => {
@@ -547,8 +749,46 @@ function CheckoutScreen() {
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-muted">Simulação. Nada é cobrado de verdade.</p>
-      <Bill subtotal={subtotal} discount={quote.discount} fee={quote.feeDue} total={quote.total} />
+      {pay === "dinheiro" && mode === "entrega" && (
+        <>
+          <p className="mt-4 text-sm font-medium">Troco pra</p>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {[
+              [0, "Sem"],
+              [5000, "R$ 50"],
+              [10000, "R$ 100"],
+              [20000, "R$ 200"],
+            ].map(([cents, label]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setPrefs({ changeFor: Number(cents) })}
+                className={cn(
+                  "h-11 rounded-xl text-sm font-semibold",
+                  changeFor === cents ? "bg-primary text-ink" : "bg-surface text-fg",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {changeFor > 0 && changeFor < bill.pay && (
+            <p className="mt-2 text-sm text-primary">Esse valor não cobre o pedido.</p>
+          )}
+        </>
+      )}
+      <p className="mt-2 text-xs text-muted">
+        Simulação. Sem taxa de serviço e sem entrega turbo. O prazo é o da loja.
+        {freeDelivery ? " Este frete já está pago pelo carimbo." : ""}
+      </p>
+      <Bill
+        subtotal={subtotal}
+        discount={quote.discount}
+        fee={quote.feeDue}
+        tip={mode === "retirada" ? 0 : tip}
+        saldoUsed={bill.saldoUsed}
+        total={bill.pay}
+      />
       <div className="mt-4">
         <PrimaryButton
           disabled={sending}
@@ -558,7 +798,7 @@ function CheckoutScreen() {
             if (!id) setSending(false);
           }}
         >
-          Pedir · {brl(quote.total)}
+          Pedir · {brl(bill.pay)}
         </PrimaryButton>
       </div>
     </div>
@@ -570,17 +810,24 @@ function Bill({
   discount,
   fee,
   total,
+  tip = 0,
+  saldoUsed = 0,
 }: {
   subtotal: number;
   discount: number;
   fee: number;
   total: number;
+  tip?: number;
+  saldoUsed?: number;
 }) {
   return (
     <dl className="mt-4 space-y-2 text-sm">
       <Row k="Subtotal" v={brl(subtotal)} />
       <Row k="Entrega" v={fee === 0 ? "Grátis" : brl(fee)} />
+      <Row k="Taxa de serviço" v={brl(0)} />
+      {tip > 0 && <Row k="Gorjeta" v={brl(tip)} />}
       {discount > 0 && <Row k="Desconto" v={`− ${brl(discount)}`} />}
+      {saldoUsed > 0 && <Row k="Saldo" v={`− ${brl(saldoUsed)}`} />}
       <div className="flex items-center justify-between border-t border-line pt-2 text-base font-bold">
         <dt>Total</dt>
         <dd className="tabular-nums">{brl(total)}</dd>
@@ -606,7 +853,8 @@ function TrackScreen({ id }: { id: string }) {
   const setScreen = useNexus((s) => s.setScreen);
   const setRole = useNexus((s) => s.setRole);
   const setActiveStore = useNexus((s) => s.setActiveStore);
-  const cancel = useNexus((s) => s.setOrderStatus);
+  const setStatus = useNexus((s) => s.setOrderStatus);
+  const requestCancel = useNexus((s) => s.requestCancel);
   if (!order) {
     return (
       <div className="pt-4">
@@ -617,6 +865,13 @@ function TrackScreen({ id }: { id: string }) {
   }
   const place = getRestaurant(order.restaurantId);
   const step = STEPS.indexOf(order.status as (typeof STEPS)[number]);
+  const pickup = (order.fulfillment ?? "entrega") === "retirada";
+  const late =
+    !pickup &&
+    order.status !== "cancelado" &&
+    order.status !== "entregue" &&
+    isLate(order.createdAt, place?.etaMax ?? 40, Date.now());
+  const change = order.changeFor ?? 0;
   return (
     <div className="pt-4">
       <BackBar title={order.code} onBack={() => setScreen({ name: "orders" })} />
@@ -649,7 +904,31 @@ function TrackScreen({ id }: { id: string }) {
           })}
         </ol>
       )}
-      <p className="text-sm text-muted">{order.address}</p>
+      {order.status !== "cancelado" && order.status !== "entregue" && place && (
+        <p className={cn("text-sm", late ? "font-semibold text-primary" : "text-muted")}>
+          {late
+            ? `Passou de ${place.etaMax} min. O frete volta inteiro, sem cupom no lugar.`
+            : pickup
+              ? "Retirada no balcão. Sem entregador."
+              : `Prazo da loja: ${place.etaMin}–${place.etaMax} min. Sem taxa turbo.`}
+        </p>
+      )}
+      <p className="mt-2 text-sm text-muted">{order.address}</p>
+      {order.complement && <p className="text-sm text-muted">{order.complement}</p>}
+      {order.dropoff && <p className="mt-1 text-sm">{order.dropoff}</p>}
+      {order.schedule && order.schedule !== "agora" && order.schedule !== "retirada" && (
+        <p className="mt-1 text-sm text-muted">Agendado: {order.schedule}</p>
+      )}
+      {order.payment === "dinheiro" && !pickup && (
+        <p className="mt-1 text-sm">{change > 0 ? `Troco para ${brl(change)}` : "Dinheiro sem troco"}</p>
+      )}
+      {order.status === "coletado" && order.confirmCode && (
+        <div className="mt-4 rounded-2xl bg-surface p-4 text-center">
+          <p className="text-xs font-semibold tracking-wide text-muted">CÓDIGO DA PORTA</p>
+          <p className="mt-1 font-display text-4xl font-extrabold tabular-nums">{order.confirmCode}</p>
+          <p className="mt-1 text-sm text-muted">Mostra só com a sacola na mão. Sem o código, a entrega não fecha.</p>
+        </div>
+      )}
       {order.courierLabel && order.status !== "cancelado" && (
         <p className="mt-2 text-sm">Com {order.courierLabel}</p>
       )}
@@ -664,7 +943,14 @@ function TrackScreen({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-right font-bold tabular-nums">{brl(order.total)}</p>
+      <Bill
+        subtotal={order.subtotal}
+        discount={order.discount}
+        fee={order.fee}
+        tip={order.tip ?? 0}
+        saldoUsed={order.saldoUsed ?? 0}
+        total={order.total}
+      />
       {order.status === "novo" && (
         <div className="mt-4 space-y-2">
           <p className="text-sm text-muted">A cozinha ainda não viu. Aceita esse pedido no modo Loja.</p>
@@ -677,15 +963,17 @@ function TrackScreen({ id }: { id: string }) {
             Abrir na loja
           </PrimaryButton>
           {order.mine && (
-            <button type="button" className="h-12 w-full rounded-xl bg-surface font-semibold" onClick={() => cancel(order.id, "cancelado")}>
+            <button type="button" className="h-12 w-full rounded-xl bg-surface font-semibold" onClick={() => setStatus(order.id, "cancelado")}>
               Cancelar pedido
             </button>
           )}
         </div>
       )}
       {order.status === "preparando" && (
-        <div className="mt-4">
-          <p className="mb-2 text-sm text-muted">Tá na chapa. Quando ficar pronto, marca na loja.</p>
+        <div className="mt-4 space-y-2">
+          <p className="text-sm text-muted">
+            {pickup ? "Tá na chapa. Quando ficar pronto, retira no balcão." : "Tá na chapa. Quando ficar pronto, marca na loja."}
+          </p>
           <PrimaryButton
             onClick={() => {
               setActiveStore(order.restaurantId);
@@ -694,9 +982,20 @@ function TrackScreen({ id }: { id: string }) {
           >
             Ir pra cozinha
           </PrimaryButton>
+          {order.mine && (
+            <button type="button" className="h-12 w-full rounded-xl bg-surface font-semibold" onClick={() => requestCancel(order.id)}>
+              {order.cancelRequested ? "Cancelamento já na cozinha" : "Pedir cancelamento"}
+            </button>
+          )}
         </div>
       )}
-      {(order.status === "pronto" || order.status === "coletado") && (
+      {order.status === "pronto" && pickup && (
+        <div className="mt-4 space-y-2">
+          <p className="text-sm text-muted">Pronto no balcão. Sem código e sem corrida.</p>
+          {order.mine && <PrimaryButton onClick={() => setStatus(order.id, "entregue")}>Já retirei</PrimaryButton>}
+        </div>
+      )}
+      {(order.status === "pronto" || order.status === "coletado") && !pickup && (
         <div className="mt-4">
           <p className="mb-2 text-sm text-muted">
             {order.status === "pronto" ? "Pronto pra retirada. Alguém precisa pegar a corrida." : "Saiu. Confirma a entrega no modo Entrega."}
@@ -704,6 +1003,8 @@ function TrackScreen({ id }: { id: string }) {
           <PrimaryButton onClick={() => setRole("entregador")}>Abrir entregas</PrimaryButton>
         </div>
       )}
+      {order.mine && <HelpDesk order={order} etaMax={place?.etaMax ?? 40} />}
+      {order.mine && order.status !== "cancelado" && <OrderTalk order={order} from="cliente" />}
     </div>
   );
 }
@@ -751,6 +1052,30 @@ function OrdersScreen() {
   );
 }
 
+function SaldoCard() {
+  const saldo = useNexus((s) => s.saldo);
+  const stamps = useNexus((s) => s.stamps);
+  const freeDelivery = useNexus((s) => s.freeDelivery);
+  return (
+    <div className="mt-4 rounded-2xl border border-line bg-surface p-4">
+      <p className="text-xs font-semibold tracking-wide text-muted">SALDO</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{brl(saldo)}</p>
+      <p className="mt-1 text-sm text-muted">Reembolso cai aqui na hora e abate o próximo pedido. Sem cupom menor.</p>
+      <p className="mt-3 text-sm font-semibold">
+        {freeDelivery ? "Próximo frete por nossa conta" : `${stamps}/5 carimbos · o 5º libera o frete`}
+      </p>
+      <div className="mt-2 flex gap-1" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <span
+            key={index}
+            className={index < stamps ? "h-2 flex-1 rounded-full bg-primary" : "h-2 flex-1 rounded-full bg-raised"}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AccountPanel() {
   const profileName = useNexus((s) => s.profileName);
   const address = useNexus((s) => s.address);
@@ -767,6 +1092,7 @@ export function AccountPanel() {
     <div className="pt-4">
       <h1 className="font-display text-3xl font-extrabold">Conta</h1>
       <p className="mt-1 text-sm text-muted">Tudo fica neste aparelho. Sem login, sem cobrança real.</p>
+      <SaldoCard />
       <label className="mt-4 block text-sm font-medium" htmlFor="name">
         Seu nome
       </label>

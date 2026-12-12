@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { getRestaurant, restaurants } from "@/lib/nexus/catalog";
-import { brl, PAY_LABEL } from "@/lib/nexus/money";
+import { brl, PAY_LABEL, platformCut, storeNet } from "@/lib/nexus/money";
 import { useNexus } from "@/lib/nexus/store";
 import type { OrderStatus } from "@/lib/nexus/types";
 import { Age, Empty, PrimaryButton, StatusPill } from "./bits";
+import { OrderTalk } from "./talk";
 
 const lanes: { id: OrderStatus | "abertos"; label: string }[] = [
   { id: "abertos", label: "Abertos" },
@@ -108,8 +109,35 @@ function Queue() {
               </ul>
               <p className="mt-3 text-sm text-muted">
                 {PAY_LABEL[order.payment]} · {order.address}
+                {order.complement ? ` · ${order.complement}` : ""}
               </p>
-              <p className="mt-1 font-semibold tabular-nums">{brl(order.total)}</p>
+              {order.dropoff && <p className="mt-1 text-sm font-semibold">{order.dropoff}</p>}
+              {order.schedule && order.schedule !== "agora" && (
+                <p className="mt-1 text-sm text-muted">Agendado: {order.schedule}</p>
+              )}
+              <p className="mt-2 text-sm text-muted">
+                Comida {brl(order.subtotal)}
+                {order.fee > 0 ? ` · frete ${brl(order.fee)} não é da loja` : " · frete grátis"}
+              </p>
+              <p className="mt-1 font-semibold tabular-nums">Cozinha fica com {brl(storeNet(order.subtotal))}</p>
+              <p className="text-xs text-muted">12% fixo só na comida. Frete e gorjeta ficam fora.</p>
+              <OrderTalk order={order} from="loja" />
+              {order.issue && <p className="mt-2 text-sm font-semibold">Cliente: {order.issue}</p>}
+              {(order.fulfillment ?? "entrega") === "retirada" && (
+                <p className="mt-1 text-sm text-muted">Retirada no balcão. Sem corrida.</p>
+              )}
+              {order.cancelRequested && order.status !== "cancelado" && (
+                <button
+                  type="button"
+                  className="mt-3 h-12 w-full rounded-xl bg-raised font-semibold"
+                  onClick={() => {
+                    setOrderStatus(order.id, "cancelado");
+                    flash(`${order.code} cancelado a pedido do cliente`);
+                  }}
+                >
+                  Aceitar cancelamento
+                </button>
+              )}
               {order.status === "novo" && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
@@ -146,7 +174,19 @@ function Queue() {
                   </PrimaryButton>
                 </div>
               )}
-              {order.status === "pronto" && (
+              {order.status === "pronto" && (order.fulfillment ?? "entrega") === "retirada" && (
+                <div className="mt-3">
+                  <PrimaryButton
+                    onClick={() => {
+                      setOrderStatus(order.id, "entregue");
+                      flash(`${order.code} entregue no balcão`);
+                    }}
+                  >
+                    Cliente retirou
+                  </PrimaryButton>
+                </div>
+              )}
+              {order.status === "pronto" && (order.fulfillment ?? "entrega") !== "retirada" && (
                 <p className="mt-3 text-sm text-muted">Na bancada. O entregador pega no modo Entrega.</p>
               )}
               {order.status === "coletado" && (
@@ -209,23 +249,45 @@ function Cashbox() {
   const allOrders = useNexus((s) => s.orders);
   const orders = allOrders.filter((order) => order.restaurantId === activeStoreId);
   const place = getRestaurant(activeStoreId);
+  const kept = orders.filter((order) => order.status !== "cancelado");
   const done = orders.filter((order) => order.status === "entregue");
   const open = orders.filter((order) => order.status !== "cancelado" && order.status !== "entregue");
-  const gross = orders.filter((order) => order.status !== "cancelado").reduce((sum, order) => sum + order.total, 0);
-  const avg = done.length ? Math.round(done.reduce((sum, order) => sum + order.total, 0) / done.length) : 0;
+  const food = kept.reduce((sum, order) => sum + order.subtotal, 0);
+  const net = kept.reduce((sum, order) => sum + storeNet(order.subtotal), 0);
+  const cut = kept.reduce((sum, order) => sum + platformCut(order.subtotal), 0);
+  const freight = kept.reduce((sum, order) => sum + order.fee, 0);
+  const claims = orders.filter((order) => (order.refunded ?? 0) > 0);
+  const marketCut = Math.round(food * 0.262);
   return (
     <div className="pt-4">
       <h1 className="font-display text-3xl font-extrabold">Caixa</h1>
-      <p className="mt-1 text-sm text-muted">{place?.name}</p>
+      <p className="mt-1 text-sm text-muted">{place?.name} · comissão fixa, sem surpresa no frete.</p>
       <div className="mt-4">
         <StoreSelect />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Stat label="Em aberto" value={String(open.length)} />
         <Stat label="Entregues" value={String(done.length)} />
-        <Stat label="Movimento" value={brl(gross)} />
-        <Stat label="Ticket médio" value={done.length ? brl(avg) : "—"} />
+        <Stat label="Sua parte" value={brl(net)} />
+        <Stat label="Comissão 12%" value={brl(cut)} />
       </div>
+      <p className="mt-3 text-sm text-muted">
+        Frete {freight === 0 ? "grátis" : brl(freight)} não entra nesse corte. Vai inteiro pra quem entrega.
+      </p>
+      <p className="mt-2 text-sm text-muted">
+        Num plano de entrega comum, 23% mais 3,2% de pagamento neste movimento seria {brl(marketCut)}. Aqui a comissão é {brl(cut)}, 12% e só na comida.
+      </p>
+      <p className="mt-2 text-sm text-muted">Reembolso do cliente não sai do seu caixa. Sai da plataforma.</p>
+      {claims.length > 0 && (
+        <ul className="mt-3 flex flex-col gap-2">
+          {claims.map((order) => (
+            <li key={order.id} className="rounded-xl bg-surface px-3 py-3 text-sm">
+              <span className="font-semibold">{order.code}</span>
+              <span className="text-muted"> · {order.issue} · {brl(order.refunded ?? 0)} no saldo do cliente</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <h2 className="mt-6 mb-2 font-display text-lg font-bold">Histórico</h2>
       {orders.length === 0 ? (
         <Empty title="Caixa zerado" body="Aceita um pedido pra ver o movimento." />
@@ -240,7 +302,9 @@ function Cashbox() {
                 </span>
               </span>
               <span className="text-right">
-                <span className="block font-semibold tabular-nums">{brl(order.total)}</span>
+                <span className="block font-semibold tabular-nums">
+                  {order.status === "cancelado" ? "—" : brl(storeNet(order.subtotal))}
+                </span>
                 <StatusPill status={order.status} />
               </span>
             </li>

@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { Power } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getRestaurant } from "@/lib/nexus/catalog";
 import { brl, PAY_LABEL } from "@/lib/nexus/money";
 import { useNexus } from "@/lib/nexus/store";
-import { Age, Empty, PrimaryButton, StatusPill } from "./bits";
+import type { Order } from "@/lib/nexus/types";
+import { Age, Empty, fieldClass, PrimaryButton, StatusPill } from "./bits";
 import { AccountPanel } from "./customer";
+import { OrderTalk } from "./talk";
 
 export function CourierApp() {
   const screen = useNexus((s) => s.screen);
@@ -19,11 +22,13 @@ function Radar() {
   const courierName = useNexus((s) => s.courierName);
   const orders = useNexus((s) => s.orders);
   const claim = useNexus((s) => s.claimDelivery);
-  const setStatus = useNexus((s) => s.setOrderStatus);
-  const flash = useNexus((s) => s.flash);
   const name = courierName.trim() || "Entregador";
-  const active = orders.filter((order) => order.status === "coletado" && order.courierLabel === name);
-  const open = orders.filter((order) => order.status === "pronto" && !order.courierLabel);
+  const active = orders.filter(
+    (order) => order.status === "coletado" && order.courierLabel === name && (order.fulfillment ?? "entrega") !== "retirada",
+  );
+  const open = orders.filter(
+    (order) => order.status === "pronto" && !order.courierLabel && (order.fulfillment ?? "entrega") !== "retirada",
+  );
 
   return (
     <div className="pt-4">
@@ -31,6 +36,7 @@ function Radar() {
         <div>
           <h1 className="font-display text-3xl font-extrabold">Corridas</h1>
           <p className="mt-1 text-sm text-muted">{name} · Queimados</p>
+          <p className="mt-1 text-xs text-muted">Recusar não tira ponto. Sem corrida obrigatória.</p>
         </div>
         <button
           type="button"
@@ -57,34 +63,9 @@ function Radar() {
         <div className="mt-4">
           <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted">EM MÃOS</h2>
           <ul className="flex flex-col gap-3">
-            {active.map((order) => {
-              const place = getRestaurant(order.restaurantId);
-              return (
-                <li key={order.id} className="rounded-2xl border border-primary bg-surface p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-display text-xl font-bold">{order.code}</p>
-                    <StatusPill status={order.status} />
-                  </div>
-                  <p className="mt-1 text-sm">{place?.name}</p>
-                  <p className="text-sm text-muted">{order.address}</p>
-                  <p className="mt-2 text-sm text-muted">
-                    {order.customerLabel} · {PAY_LABEL[order.payment]}
-                    {order.payment === "dinheiro" ? " — leva troco" : ""}
-                  </p>
-                  <p className="mt-2 font-semibold tabular-nums">Repasse {brl(order.payout)}</p>
-                  <div className="mt-3">
-                    <PrimaryButton
-                      onClick={() => {
-                        setStatus(order.id, "entregue");
-                        flash(`${order.code} entregue`);
-                      }}
-                    >
-                      Confirmar entrega
-                    </PrimaryButton>
-                  </div>
-                </li>
-              );
-            })}
+            {active.map((order) => (
+              <ActiveRun key={order.id} order={order} />
+            ))}
           </ul>
         </div>
       )}
@@ -107,7 +88,10 @@ function Radar() {
                           {order.code} · {place?.km} · <Age at={order.createdAt} />
                         </p>
                       </div>
-                      <p className="font-display text-lg font-bold text-primary tabular-nums">{brl(order.payout)}</p>
+                      <div className="text-right">
+                        <p className="font-display text-lg font-bold text-primary tabular-nums">{brl(order.payout)}</p>
+                        <p className="text-xs text-muted">{(order.tip ?? 0) > 0 ? "frete + gorjeta" : "frete inteiro"}</p>
+                      </div>
                     </div>
                     <ul className="mt-2 text-sm text-muted">
                       {order.items.map((item) => (
@@ -117,6 +101,7 @@ function Radar() {
                       ))}
                     </ul>
                     <p className="mt-2 text-sm">{order.address}</p>
+                    {order.dropoff && <p className="mt-1 text-sm font-semibold">{order.dropoff}</p>}
                     <div className="mt-3">
                       <PrimaryButton onClick={() => claim(order.id)}>Pegar corrida</PrimaryButton>
                     </div>
@@ -131,6 +116,56 @@ function Radar() {
   );
 }
 
+function ActiveRun({ order }: { order: Order }) {
+  const finishDelivery = useNexus((s) => s.finishDelivery);
+  const [code, setCode] = useState("");
+  const place = getRestaurant(order.restaurantId);
+  const tip = order.tip ?? 0;
+  return (
+    <li className="rounded-2xl border border-primary bg-surface p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-display text-xl font-bold">{order.code}</p>
+        <StatusPill status={order.status} />
+      </div>
+      <p className="mt-1 text-sm">{place?.name}</p>
+      <p className="text-sm text-muted">{order.address}</p>
+      {order.complement && <p className="text-sm text-muted">{order.complement}</p>}
+      {order.dropoff && <p className="mt-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold">{order.dropoff}</p>}
+      <p className="mt-2 text-sm text-muted">
+        {order.customerLabel} · {PAY_LABEL[order.payment]}
+        {order.payment === "dinheiro" ? " — leva troco" : ""}
+      </p>
+      <p className="mt-2 text-sm">
+        Frete inteiro {brl(order.fee)}
+        {tip > 0 ? ` + gorjeta ${brl(tip)}` : ""}
+      </p>
+      <p className="font-semibold tabular-nums">Você recebe {brl(order.payout)}</p>
+      <p className="mt-1 text-sm text-muted">Sai na bag térmica. O código só depois da sacola na mão do cliente.</p>
+      {order.payment === "dinheiro" && (
+        <p className="mt-1 text-sm font-semibold">
+          {(order.changeFor ?? 0) > order.total
+            ? `Troco ${brl((order.changeFor ?? 0) - order.total)} · cliente paga ${brl(order.changeFor ?? 0)}`
+            : "Dinheiro sem troco"}
+        </p>
+      )}
+      {order.confirmCode && (
+        <input
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
+          inputMode="numeric"
+          placeholder="Código da porta"
+          aria-label="Código da porta"
+          className={cn(fieldClass, "mt-3")}
+        />
+      )}
+      <div className="mt-3">
+        <PrimaryButton onClick={() => finishDelivery(order.id, code)}>Confirmar na porta</PrimaryButton>
+      </div>
+      <OrderTalk order={order} from="entregador" />
+    </li>
+  );
+}
+
 function Earnings() {
   const courierName = useNexus((s) => s.courierName);
   const orders = useNexus((s) => s.orders);
@@ -140,7 +175,7 @@ function Earnings() {
   return (
     <div className="pt-4">
       <h1 className="font-display text-3xl font-extrabold">Ganhos</h1>
-      <p className="mt-1 text-sm text-muted">Repasse das corridas que você fechou.</p>
+      <p className="mt-1 text-sm text-muted">100% do frete pago pelo cliente, mais a gorjeta. Nada fica retido.</p>
       <p className="mt-4 font-display text-4xl font-extrabold tabular-nums">{brl(sum)}</p>
       <p className="text-sm text-muted">
         {done.length} {done.length === 1 ? "entrega" : "entregas"}

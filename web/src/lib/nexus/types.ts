@@ -91,6 +91,31 @@ export type Order = {
   customerLabel: string;
   courierLabel: string | null;
   payout: number;
+  tip?: number;
+  schedule?: string;
+  complement?: string;
+  dropoff?: string;
+  confirmCode?: string | null;
+  messages?: ChatMessage[];
+  refunded?: number;
+  issue?: string | null;
+  foodRating?: number | null;
+  rideRating?: number | null;
+  saldoUsed?: number;
+  fulfillment?: "entrega" | "retirada";
+  changeFor?: number;
+  cancelRequested?: boolean;
+};
+
+export type ChatFrom = "cliente" | "loja" | "entregador";
+
+export type IssueKind = "faltou" | "atrasou" | "errado" | "nao-chegou";
+
+export type ChatMessage = {
+  id: string;
+  from: ChatFrom;
+  text: string;
+  at: number;
 };
 
 export type PendingAdd = {

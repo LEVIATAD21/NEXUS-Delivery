@@ -26,3 +26,14 @@ Já entram dois pedidos de demonstração: um novo na Brasa do Norte e uma corri
 ## Identidade
 
 Preto `#080808`, grafite `#151515`, vermelho `#FF2438`, branco `#F8F8F8`.
+
+## O que o app resolve
+
+- Taxa de serviço R$ 0, escrita no pedido, sem taxa turbo.
+- Preço de balcão, sem pedido mínimo e sem loja patrocinada na busca.
+- Loja fechada não aceita pedido. Dá pra retirar no balcão, com frete zero.
+- Código da porta só com a sacola na mão. Troco combinado antes de sair.
+- Item faltando, pedido errado ou que não chegou volta pro saldo na hora, no valor certo. O caixa da loja não paga essa conta.
+- Atraso devolve o frete inteiro. Cancelar antes da cozinha é grátis. Depois, a loja aceita ou não.
+- Comissão da loja: 12% só na comida. Frete e gorjeta vão inteiros pra quem entrega. Recusar corrida não tira ponto.
+- Conversa direta entre cliente, loja e entregador, sem fila de robô.

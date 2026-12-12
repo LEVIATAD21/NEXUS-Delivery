@@ -8,7 +8,15 @@ export function brl(cents: number) {
 }
 
 export function courierPayout(fee: number) {
-  return Math.max(650, Math.round(fee * 0.8));
+  return fee;
+}
+
+export function platformCut(subtotal: number) {
+  return Math.round(subtotal * 0.12);
+}
+
+export function storeNet(subtotal: number) {
+  return subtotal - platformCut(subtotal);
 }
 
 export type Quote = {
@@ -65,6 +73,25 @@ export const PAY_LABEL: Record<PayMethod, string> = {
   cartao: "Cartão",
   dinheiro: "Dinheiro",
 };
+
+export function dueNow(total: number, tip: number, saldo: number, useSaldo: boolean) {
+  const gross = Math.max(0, total + tip);
+  const saldoUsed = useSaldo ? Math.min(Math.max(0, saldo), gross) : 0;
+  return { saldoUsed, pay: gross - saldoUsed };
+}
+
+export function isLate(createdAt: number, etaMax: number, now: number) {
+  return now - createdAt > etaMax * 60 * 1000;
+}
+
+export function isOpen(closes: string, now: Date) {
+  const [hour, minute] = closes.split(":").map(Number);
+  const close = hour * 60 + (minute || 0);
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const opens = 11 * 60;
+  if (close <= 6 * 60) return cur >= opens || cur < close;
+  return cur >= opens && cur < close;
+}
 
 export function ago(at: number, now: number) {
   const min = Math.max(0, Math.round((now - at) / 60000));
